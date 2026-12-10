@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { explorerTx, shortAddress } from "@/config/brand";
-import { CONTRACTS, PARAMS, reportsLive } from "@/config/contracts";
+import { CONTRACTS, PARAMS, reportsLive, reviewerPowers } from "@/config/contracts";
 import { checkEvidence, getReport } from "@/lib/server/reports";
 import { StatusChip, addrLink } from "@/components/reports/ReportList";
 import { ReportControls } from "@/components/reports/ReportActions";
@@ -48,7 +48,12 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <Line k="Votes">{r.upholdVotes} uphold, {r.rejectVotes} reject (quorum {PARAMS.quorum})</Line>
         {r.closedAt ? <Line k="Closed">{utc(r.closedAt)}</Line> : null}
       </div>
-      <p className="text-[13.5px] text-faint">The reviewers who vote are run by the QantSafe team today. <Link href="/reports#reviewers" className="qs-link">What reviewers can and cannot do</Link></p>
+      <ul className="grid list-disc gap-1 pl-5 text-[13.5px] text-faint" data-testid="reviewer-powers">
+        {reviewerPowers().map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <p className="text-[13.5px] text-faint"><Link href="/reports#reviewers" className="qs-link">What reviewers can and cannot do</Link></p>
       <ReportControls contract={CONTRACTS.reports} report={{ id: r.id, reporter: r.reporter, disputer: r.disputer, status: r.status, filedAt: r.filedAt }} bond={PARAMS.bondWei.toString()} now={now} />
     </div>
   );

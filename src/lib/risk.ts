@@ -38,6 +38,26 @@ export const RISK_RULES: RiskRule[] = [
   { id: "report-upheld", points: 30, label: "Report upheld by reviewers", when: "at least one report upheld by the reviewer quorum" },
 ];
 
+/**
+ * Exceptions to the rules above, published with them (/docs, /api/proof, llms.txt) so the formula stays complete: a row that
+ * reads "Unlimited" with score 0 is explained here, not only behind a button.
+ */
+export const SCORE_EXCEPTIONS: { id: string; label: string; when: string }[] = [
+  {
+    id: "fixed-by-token",
+    label: "Allowance fixed in the token's code (Permit2): scored 0, not revocable",
+    when: "the ERC-20 allowance to Permit2 is set to infinity by the token itself (approve(Permit2, 0) reverts with Permit2AllowanceIsFixedAtInfinity), so nobody can change it; what Permit2 can take from that token is in the Permit2 rows, which are scored by the rules above",
+  },
+  {
+    id: "age-unconfirmed",
+    label: "Age not confirmed: age rules not applied",
+    when: "a block range of the same log source newer than the pair's approval log could not be read, so a newer approval may exist",
+  },
+];
+
+/** Mandatory line under every result and on /docs. */
+export const NOT_A_GUARANTEE = "A low score or a green result is not a security guarantee.";
+
 export type Band = "low" | "medium" | "high";
 export type RiskResult = { score: number; band: Band; hits: RiskRule[] };
 
@@ -63,6 +83,11 @@ export function scoreRisk(x: RiskInput): RiskResult {
   else if (x.reportsOpen > 0) hits.push(rule("report-open"));
   const score = Math.min(100, hits.reduce((n, h) => n + h.points, 0));
   return { score, band: score >= 50 ? "high" : score >= 25 ? "medium" : "low", hits };
+}
+
+/** Applies the published exceptions: an allowance fixed in the token's code scores 0 with no rule hits. */
+export function applyExceptions(result: RiskResult, x: { fixedByToken: boolean }): RiskResult {
+  return x.fixedByToken ? { score: 0, band: "low", hits: [] } : result;
 }
 
 /** "Unlimited" threshold: 2^128 raw units. */

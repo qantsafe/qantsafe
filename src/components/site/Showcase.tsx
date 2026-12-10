@@ -1,4 +1,5 @@
 import { RISK_RULES } from "@/lib/risk";
+import { reportsLive } from "@/config/contracts";
 
 /*
  * The hero showcase: a wide rounded panel with drifting arcs and three floating cards that show how a result row reads. The
@@ -45,9 +46,11 @@ export function Showcase() {
             <p className="qs-label">Reports</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <span className="qs-chip" data-tone="amber">Reported, not resolved</span>
-              <span className="qs-chip" data-tone="risk">Upheld by reviewers</span>
+              <span className="qs-chip" data-tone="risk">Upheld by reviewers (run by the team)</span>
             </div>
-            <p className="mt-2 text-[13px] text-muted">Bonded on QsafeReports; a dispute costs the same bond.</p>
+            <p className="mt-2 text-[13px] text-muted" data-testid="showcase-reports">
+              {reportsLive() ? "Bonded on QsafeReports; a dispute costs the same bond." : "How a report will read: QsafeReports is not deployed yet, so no report exists."}
+            </p>
           </div>
         </div>
       </div>

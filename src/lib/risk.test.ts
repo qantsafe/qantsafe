@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RISK_RULES, scoreRisk, usdValue } from "./risk";
+import { applyExceptions, RISK_RULES, SCORE_EXCEPTIONS, scoreRisk, usdValue } from "./risk";
 
 const base = { unlimited: false, valueUsd: 0, holdsToken: false, ageDays: 1, spenderIsWallet: false, sourcePublished: true, reportsOpen: 0, reportsUpheld: 0 };
 
@@ -51,4 +51,12 @@ test("usdValue keeps decimals right", () => {
   assert.equal(usdValue(0n, 18, 1n, 8), 0);
   // 6-decimal stablecoin
   assert.equal(usdValue(1_500_000n, 6, 100000000n, 8), 1.5);
+});
+
+test("an allowance fixed in the token's code scores 0 even when unlimited, and the exception is published", () => {
+  const scored = scoreRisk({ unlimited: true, valueUsd: null, holdsToken: true, ageDays: 400, spenderIsWallet: false, sourcePublished: true, reportsOpen: 0, reportsUpheld: 0 });
+  assert.ok(scored.score >= 30);
+  assert.deepEqual(applyExceptions(scored, { fixedByToken: true }), { score: 0, band: "low", hits: [] });
+  assert.deepEqual(applyExceptions(scored, { fixedByToken: false }), scored);
+  assert.deepEqual(SCORE_EXCEPTIONS.map((e) => e.id), ["fixed-by-token", "age-unconfirmed"]);
 });

@@ -10,7 +10,7 @@ export const maxDuration = 30;
 type Body = { owner?: string; pairs?: PairIn[] };
 
 const okPair = (p: PairIn) =>
-  p && (p.kind === "erc20" || p.kind === "permit2") && isAddress(p.token) && isAddress(p.spender) && (p.block === undefined || Number.isInteger(p.block)) && (p.tx === undefined || /^0x[0-9a-fA-F]{64}$/.test(p.tx)) && (p.setAmount === undefined || /^\d{1,80}$/.test(p.setAmount));
+  p && (p.kind === "erc20" || p.kind === "permit2") && isAddress(p.token) && isAddress(p.spender) && (p.block === undefined || Number.isInteger(p.block)) && (p.tx === undefined || /^0x[0-9a-fA-F]{64}$/.test(p.tx)) && (p.setAmount === undefined || /^\d{1,80}$/.test(p.setAmount)) && (p.ageUnconfirmed === undefined || typeof p.ageUnconfirmed === "boolean");
 
 /** Live rows for the given pairs: allowance, balance, value, spender facts and the risk score, all read at the latest block. */
 export async function POST(request: Request) {
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!isAddress(owner)) return NextResponse.json({ error: "Not an address." }, { status: 400 });
   if (!Array.isArray(pairs) || pairs.length > 600 || !pairs.every(okPair)) return NextResponse.json({ error: "pairs: up to 600 valid pairs." }, { status: 400 });
   try {
-    const clean = pairs.map((p) => ({ kind: p.kind, token: p.token.toLowerCase(), spender: p.spender.toLowerCase(), block: p.block, tx: p.tx, setAmount: p.setAmount }));
+    const clean = pairs.map((p) => ({ kind: p.kind, token: p.token.toLowerCase(), spender: p.spender.toLowerCase(), block: p.block, tx: p.tx, setAmount: p.setAmount, ageUnconfirmed: p.ageUnconfirmed === true }));
     const out = await buildRows(owner.toLowerCase(), clean);
     return new NextResponse(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch {

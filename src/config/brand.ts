@@ -38,7 +38,7 @@ export const BRAND = {
   tagline: "Revoke them in as few confirmations as your wallet allows.",
   category: "Token approval checker and revoke tool",
   chainName: "Robinhood Chain",
-  description: `${NAME} lists the token approvals an address has given on Robinhood Chain (ERC-20 approve and Permit2), reads each allowance live from the chain, prices what a spender could take with Chainlink feeds, scores the risk with an open formula, and lets the owner revoke from their own wallet. Spender reports carry an ETH bond and can be disputed; a report is never a verdict.`,
+  description: `${NAME} lists the token approvals an address has given on Robinhood Chain (ERC-20 approve and Permit2), reads each allowance live from the chain, prices what a spender could take with Chainlink feeds, scores the risk with an open formula, and lets the owner revoke from their own wallet.`,
   x: X_HANDLE ? `https://x.com/${X_HANDLE}` : "",
   hasX: X_HANDLE.length > 0,
   xHandle: X_HANDLE ? `@${X_HANDLE}` : "",

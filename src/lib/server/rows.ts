@@ -4,11 +4,11 @@ import { encodeFunctionData } from "viem";
 import { ERC20_ABI } from "@/lib/abi";
 import { rpcBatchAnswers } from "@/lib/feeds/rpc";
 import { UNIVERSE_TOKENS } from "@/config/universe.generated";
-import { scoreRisk, UNLIMITED_FLOOR, usdValue, type RiskResult } from "@/lib/risk";
+import { applyExceptions, scoreRisk, UNLIMITED_FLOOR, usdValue, type RiskResult } from "@/lib/risk";
 import { allowances, balances, blockTimes, latestBlock, prices, quickMatrix, spenderFacts, tokenMeta, type LivePair, type Price, type SpenderFacts, type TokenMeta } from "@/lib/server/live";
 
 /** What the log scan learned about a pair (optional: pairs from the quick pass have no log yet). */
-export type PairIn = LivePair & { block?: number; tx?: string; setAmount?: string };
+export type PairIn = LivePair & { block?: number; tx?: string; setAmount?: string; ageUnconfirmed?: boolean };
 
 export type Row = {
   kind: "erc20" | "permit2";
@@ -26,6 +26,11 @@ export type Row = {
   approvedBlock: number | null;
   approvedAt: number | null;
   approvedTx: string | null;
+  /**
+   * False when a block range of the same log source newer than the approval log could not be read: a newer approval may be
+   * in it, so the age is shown as not confirmed and the age rules are not applied.
+   */
+  ageConfirmed: boolean;
   /** The live amount is below the amount the latest log set (it was spent from, or the token does not log spending). */
   changedSince: boolean;
   /**
@@ -64,7 +69,8 @@ export async function buildRows(owner: string, input: PairIn[]): Promise<RowsAns
     const price = feed ? (px.get(feed) ?? null) : null;
     const valueUsd = price && reachable !== null && m.decimals !== null ? usdValue(reachable, m.decimals, BigInt(price.answer), price.decimals) : null;
     const approvedAt = seen.block !== undefined ? (times.get(seen.block) ?? null) : null;
-    const ageDays = approvedAt ? Math.floor((head.timestamp - approvedAt) / 86_400) : null;
+    const ageConfirmed = !seen.ageUnconfirmed;
+    const ageDays = approvedAt && ageConfirmed ? Math.floor((head.timestamp - approvedAt) / 86_400) : null;
     const f = facts.get(a.spender)!;
     const unlimited = amount >= UNLIMITED_FLOOR || (a.kind === "permit2" && amount >= MAX_UINT160);
     const fixedByToken = a.kind === "erc20" && a.spender === PERMIT2 && fixed.has(a.token);
@@ -78,7 +84,7 @@ export async function buildRows(owner: string, input: PairIn[]): Promise<RowsAns
       reportsOpen: f.reports?.open ?? 0,
       reportsUpheld: f.reports?.upheld ?? 0,
     });
-    const risk = fixedByToken ? { score: 0, band: "low" as const, hits: [] } : scored;
+    const risk = applyExceptions(scored, { fixedByToken });
     return {
       kind: a.kind,
       token: m,
@@ -93,6 +99,7 @@ export async function buildRows(owner: string, input: PairIn[]): Promise<RowsAns
       approvedBlock: seen.block ?? null,
       approvedAt,
       approvedTx: seen.tx ?? null,
+      ageConfirmed,
       changedSince: seen.setAmount !== undefined && BigInt(seen.setAmount) > amount,
       fixedByToken,
       risk,

@@ -6,7 +6,7 @@ import { CheckForm } from "@/components/check/CheckForm";
 import { Showcase } from "@/components/site/Showcase";
 import { Accordion } from "@/components/site/Accordion";
 import { JsonLd } from "@/components/site/JsonLd";
-import { RISK_RULES } from "@/lib/risk";
+import { NOT_A_GUARANTEE, RISK_RULES } from "@/lib/risk";
 import { faqLd, pageMeta, HOME_DESCRIPTION, HOME_TITLE } from "@/lib/seo";
 
 export const metadata = pageMeta({ path: "/", title: HOME_TITLE, description: HOME_DESCRIPTION });
@@ -14,7 +14,7 @@ export const metadata = pageMeta({ path: "/", title: HOME_TITLE, description: HO
 const FAQ = [
   { q: "Do I need to connect a wallet?", a: "No. Checking any address only reads the chain. A wallet is needed only to revoke your own approvals or to file, dispute or review a report." },
   { q: "Where do the numbers come from?", a: `Allowances, balances and spender code are read from ${CHAIN.name} when you open a check; prices come from Chainlink feeds on ${CHAIN.name}. Nothing is typed in by hand.` },
-  { q: "Does a low score mean an approval is fine?", a: "No. A score only adds up the published rules. A spender with a low score can still be misused or changed later; revoke what you do not use." },
+  { q: "Does a low score mean an approval is fine?", a: `No. A score only adds up the published rules. A spender with a low score can still be misused or changed later; revoke what you do not use. ${NOT_A_GUARANTEE}` },
   { q: "What does a revoke cost?", a: "Only gas, paid from your wallet. The check page can preview it: the chain estimates the exact calls from the checked address before anything is signed." },
   { q: `Do I need ${BRAND.symbol}?`, a: `No. Checking, previewing and revoking never need the token. ${BRAND.symbol} has not launched.` },
 ];
@@ -50,7 +50,7 @@ export default function Home() {
           items={[
             { title: "Quick pass over known pairs", body: `${UNIVERSE_TOKENS.length} tokens seen in recent approvals on ${CHAIN.name} (stock tokens included) × ${UNIVERSE_SPENDERS.length} spenders, ERC-20 and Permit2, read live through Multicall3 in a few calls.` },
             { title: "Log scan across the chain's history", body: "Permit2 logs of the address for every token, and Approval logs of each token it holds, approved or that you add, in windows of 10 million blocks. Finds spenders outside the list and the date each approval was set." },
-            { title: "Live values and spender facts", body: "Allowance and balance at the latest block, the reachable value at the Chainlink price, whether the spender has contract code, whether its source is published, and reports on QsafeReports." },
+            { title: "Live values and spender facts", body: `Allowance and balance at the latest block, the reachable value at the Chainlink price, whether the spender has contract code, whether its source is published${reportsLive() ? ", and reports on QsafeReports" : " (reports on QsafeReports once the contract is deployed; it is not yet)"}.` },
             { title: "A score you can read", body: `Each rule adds points: an unlimited amount adds ${unlimited.points}, and so on. Every result shows which rules matched. The formula is on How it works.` },
           ]}
         />
@@ -71,7 +71,7 @@ export default function Home() {
           <p className="qs-eyebrow">Reports</p>
           <h2 className="qs-h3 text-[28px]">Claims about spenders cost a bond</h2>
           <p className="qs-body">
-            On the QsafeReports contract a report carries a {Number(PARAMS.bondWei) / 1e18} ETH bond and a transaction as evidence. Anyone can dispute it with the same bond, and a staked reviewer quorum decides; the reviewers are run by the team today. {reportsLive() ? "" : "The contract is not deployed yet."}
+            On the QsafeReports contract a report carries a {Number(PARAMS.bondWei) / 1e18} ETH bond and a transaction as evidence. Anyone can dispute it with the same bond, and any {PARAMS.quorum} staked reviewers decide. The founding reviewers are team wallets, so until outside reviewers are admitted every decision is the team's; stakes are never slashed. {reportsLive() ? "" : "The contract is not deployed yet."}
           </p>
           <Link href="/reports" className="qs-btn qs-btn-ghost justify-self-start">
             Read the rules
@@ -94,7 +94,7 @@ export default function Home() {
           ))}
         </div>
         <p className="text-[14px] text-muted">
-          A low score does not mean an approval cannot be misused. <Link href="/docs#score" className="qs-link">Full formula and bands</Link>
+          A low score does not mean an approval cannot be misused. {NOT_A_GUARANTEE} <Link href="/docs#score" className="qs-link">Full formula and bands</Link>
         </p>
       </section>
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CHAIN, explorerAddress, shortAddress } from "@/config/brand";
-import { CONTRACTS, DEPLOYED, PARAMS, reportsLive } from "@/config/contracts";
+import { CONTRACTS, DEPLOYED, PARAMS, reportsLive, reviewerPowers } from "@/config/contracts";
 import { contractState, listReports } from "@/lib/server/reports";
 import { ReportList } from "@/components/reports/ReportList";
 import { ReportRules } from "@/components/reports/Rules";
@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/seo";
 import { unixNow } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ path: "/reports", title: "Spender reports | QantSafe", description: "Reports about spenders on Robinhood Chain, filed with a bond, open to a bonded dispute, and decided by a staked reviewer quorum on the QsafeReports contract." });
+export const metadata = pageMeta({ path: "/reports", title: "Spender reports | QantSafe", description: `Reports about spenders on Robinhood Chain, filed with a bond, open to a bonded dispute, and decided by a staked reviewer quorum on the QsafeReports contract.${reportsLive() ? "" : " The contract is not deployed yet."}` });
 
 const ROLE = ["None", "Founder, not staked yet", "Candidate", "Member", "Leaving", "Gone"];
 
@@ -23,7 +23,7 @@ export default async function ReportsPage() {
         <p className="qs-eyebrow qs-rise">Reports</p>
         <h1 className="qs-h2 qs-rise">Spender reports, with a bond on each side</h1>
         <p className="qs-lead qs-rise">
-          A report says &quot;this spender took tokens it should not have&quot;, with a transaction as evidence. It is a claim by its reporter until reviewers decide. The reviewers are run by the QantSafe team today.
+          A report says &quot;this spender took tokens it should not have&quot;, with a transaction as evidence. It is a claim by its reporter until reviewers decide. The reviewers are team wallets today: any {PARAMS.quorum} of them decide (details under Reviewers below).
         </p>
       </div>
 
@@ -64,8 +64,13 @@ export default async function ReportsPage() {
       <section className="qs-panel grid gap-3 p-5 sm:p-7" id="reviewers">
         <h2 className="qs-h3">Reviewers</h2>
         <p className="qs-body">
-          Reviewers can uphold or reject a report and admit or remove other reviewers. They cannot move anyone&apos;s tokens, change an allowance, or change the contract. The founding reviewers are team wallets, so today the team runs the reviewer quorum; anyone can apply by staking.
+          Reviewers can uphold or reject a report and admit or remove other reviewers. They cannot move anyone&apos;s tokens, change an allowance, or change the contract. Anyone can apply by staking.
         </p>
+        <ul className="qs-body grid list-disc gap-1.5 pl-5" data-testid="reviewer-powers">
+          {reviewerPowers().map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
         {live && state ? (
           <ul className="grid gap-1 text-[14px]" data-testid="reviewer-list">
             {state.reviewers.map((r) => (

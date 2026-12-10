@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CHAIN, explorerAddress, shortAddress } from "@/config/brand";
 import { LOG_SPAN, MULTICALL3, PERMIT2 } from "@/config/chainfacts";
 import { UNIVERSE_META, UNIVERSE_SPENDERS, UNIVERSE_TOKENS } from "@/config/universe.generated";
-import { RISK_RULES } from "@/lib/risk";
+import { NOT_A_GUARANTEE, RISK_RULES, SCORE_EXCEPTIONS } from "@/lib/risk";
+import { reportsLive, reviewerPowers } from "@/config/contracts";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({ path: "/docs", title: "How QantSafe works | Formula, coverage and limits", description: "The open risk score formula, what a check covers and what it does not, where each number is read, and what QantSafe does not claim." });
@@ -54,7 +55,16 @@ export default function Docs() {
               </tbody>
             </table>
           </div>
+          <p className="qs-body">Exceptions, applied after the rules:</p>
+          <ul className="qs-body grid list-disc gap-2 pl-5" data-testid="score-exceptions">
+            {SCORE_EXCEPTIONS.map((e) => (
+              <li key={e.id}>
+                <span className="text-ink">{e.label}</span>: {e.when}.
+              </li>
+            ))}
+          </ul>
           <p className="qs-body">Bands: low under 25, medium 25 to 49, high 50 and up. The code is src/lib/risk.ts, with tests. A low score does not mean an approval cannot be misused: it means none of these rules matched.</p>
+          <p className="qs-body font-medium text-ink" data-testid="not-a-guarantee">{NOT_A_GUARANTEE}</p>
         </section>
 
         <section className="grid gap-4">
@@ -90,7 +100,7 @@ export default function Docs() {
         <section className="grid gap-4">
           <H id="reports">Reports</H>
           <p className="qs-body">
-            Rules, bonds and reviewer powers are on the <Link href="/reports" className="qs-link">Reports page</Link>. The reviewers are run by the QantSafe team today. A report adds points only while open (reported, not resolved) or once upheld; a rejected report adds nothing and is never shown as a clean result for the spender.
+            {reportsLive() ? "" : "The QsafeReports contract is not deployed yet, so no report exists and no score has report points. "}Rules and bonds are on the <Link href="/reports" className="qs-link">Reports page</Link>. {reviewerPowers().join(" ")} A report adds points only while open (reported, not resolved) or once upheld; a rejected report adds nothing and is never shown as a clean result for the spender.
           </p>
         </section>
 

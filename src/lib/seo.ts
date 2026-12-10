@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { BRAND, CHAIN, hasGithub } from "@/config/brand";
+import { reportsSentence } from "@/config/contracts";
 
 /** Share image version: bump when src/app/opengraph-image.jpg changes. */
 export const OG_V = "1";
 export const OG_ALT = `${BRAND.name}: token approvals of any address on Robinhood Chain, each read live with an open risk score.`;
 
 export const HOME_TITLE = `${BRAND.name} | Token approvals on Robinhood Chain, with a risk score you can read`;
-export const HOME_DESCRIPTION = `Paste any Robinhood Chain address to list the ERC-20 and Permit2 approvals it gave. Each one is read live: amount, what the spender can reach at today's Chainlink price, when it was set, and an open risk score. Revoke from your own wallet, and check spender reports filed with a bond on the QsafeReports contract.`;
+export const HOME_DESCRIPTION = `Paste any Robinhood Chain address to list the ERC-20 and Permit2 approvals it gave. Each one is read live: amount, what the spender can reach at today's Chainlink price, when it was set, and an open risk score. Revoke from your own wallet. ${reportsSentence()}`;
 
 export function pageMeta({ path, title, description, noindex = false }: { path: string; title: string; description: string; noindex?: boolean }): Metadata {
   const url = `${BRAND.url}${path === "/" ? "" : path}`;

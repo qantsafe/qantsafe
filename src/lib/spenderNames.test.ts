@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spenderNames } from "./spenderNames";
+import { UNIVERSE_SPENDERS } from "@/config/universe.generated";
 
 const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
 const OTHER = "0x1111111111111111111111111111111111111111";
 
 test("a curated address keeps its curated label", () => {
-  assert.deepEqual(spenderNames(PERMIT2, "Permit2"), { label: "Permit2", declaredName: "Permit2", nameClash: null });
+  assert.deepEqual(spenderNames(PERMIT2, "Permit2"), { label: "Permit2", declaredName: "Permit2", nameClash: null, clashKind: null });
 });
 
 test("a published name never becomes a label", () => {
@@ -27,4 +28,26 @@ test("a published name that copies a curated label on another address is flagged
 test("generic proxy names are not flagged as copies", () => {
   assert.equal(spenderNames(OTHER, "ERC1967Proxy").nameClash, null);
   assert.equal(spenderNames(OTHER, "TransparentUpgradeableProxy").nameClash, null);
+});
+
+test("a template name on another address gets the informational clash, a protocol-unique name the warning", () => {
+  for (const name of ["NonfungiblePositionManager", "SwapRouter02", "UniswapV2Router02", "VaultV2"]) {
+    const n = spenderNames(OTHER, name);
+    assert.equal(n.nameClash, name, name);
+    assert.equal(n.clashKind, "template", name);
+  }
+  for (const name of ["AquaRouter", "RouteRacer", "Permit2"]) {
+    const n = spenderNames(OTHER, name);
+    assert.equal(n.nameClash, name, name);
+    assert.equal(n.clashKind, "unique", name);
+  }
+});
+
+test("the curated address itself gets no clash, whatever name it publishes", () => {
+  for (const s of UNIVERSE_SPENDERS.filter((x) => x.label)) {
+    const n = spenderNames(s.address, s.label);
+    assert.equal(n.label, s.label);
+    assert.equal(n.nameClash, null);
+    assert.equal(n.clashKind, null);
+  }
 });

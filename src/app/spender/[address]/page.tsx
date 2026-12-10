@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ address: string }> }): Promise<Metadata> {
   const { address } = await params;
-  return pageMeta({ path: `/spender/${address}`, title: `Spender ${shortAddress(address)} | QantSafe`, description: `What Robinhood Chain says about spender ${address}: contract code, published source, and reports filed on QsafeReports.`, noindex: true });
+  return pageMeta({ path: `/spender/${address}`, title: `Spender ${shortAddress(address)} | QantSafe`, description: `What Robinhood Chain says about spender ${address}: contract code, published source${reportsLive() ? ", and reports filed on QsafeReports" : ""}.`, noindex: true });
 }
 
 export default async function SpenderPage({ params }: { params: Promise<{ address: string }> }) {
@@ -49,8 +49,14 @@ export default async function SpenderPage({ params }: { params: Promise<{ addres
           <Fact
             label="Name"
             value={facts.label ? `${facts.label} (on QantSafe's spender list)` : facts.declaredName ? `${facts.declaredName} (self-declared by its deployer)` : "No name"}
-            note={facts.nameClash ? `Uses the name ${facts.nameClash}, which belongs to a different address on the list.` : undefined}
-            warn={Boolean(facts.nameClash)}
+            note={
+              facts.nameClash
+                ? facts.clashKind === "template"
+                  ? `Common contract name; not the listed ${facts.nameClash} address. Names are chosen by the deployer.`
+                  : `Uses the name ${facts.nameClash}, which belongs to a different address on the list.`
+                : undefined
+            }
+            warn={facts.clashKind === "unique"}
           />
         </div>
       ) : null}

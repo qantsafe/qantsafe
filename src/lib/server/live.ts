@@ -6,7 +6,7 @@ import { CONTRACTS, reportsLive } from "@/config/contracts";
 import { ERC20_ABI, FEED_ABI, MULTICALL3_ABI, PERMIT2_ABI, REPORTS_ABI } from "@/lib/abi";
 import { rpc, rpcBatch } from "@/lib/feeds/rpc";
 import { cacheGet, cacheSet } from "@/lib/server/cache";
-import { spenderNames } from "@/lib/spenderNames";
+import { spenderNames, type ClashKind } from "@/lib/spenderNames";
 
 /*
  * Live reads at the latest block: allowances, balances, token metadata, Chainlink prices, spender code and reports. Every
@@ -41,7 +41,8 @@ export async function multicall(calls: Call[], chunk = 500): Promise<Out[]> {
   return out;
 }
 
-export type TokenMeta = { address: string; symbol: string; name: string; decimals: number | null; kind: "stock" | "token"; feed: string | null; feedDescription: string | null };
+/** nameChecked: the symbol comes from the proven list in this repository (stock tokens by beacon, priced tokens); false = read live from the token contract, chosen by its deployer. */
+export type TokenMeta = { address: string; symbol: string; name: string; decimals: number | null; kind: "stock" | "token"; feed: string | null; feedDescription: string | null; nameChecked: boolean };
 
 const universeByAddr = new Map(UNIVERSE_TOKENS.map((t) => [t.address.toLowerCase(), t]));
 
@@ -54,7 +55,7 @@ export async function tokenMeta(addresses: string[]): Promise<Map<string, TokenM
     if (u && u.symbol) out.set(a0, fromUniverse(u));
     else {
       const c = await cacheGet(`meta:${a0}`);
-      if (c) out.set(a0, JSON.parse(c) as TokenMeta);
+      if (c) out.set(a0, { ...(JSON.parse(c) as TokenMeta), nameChecked: false });
       else unknown.push(a0);
     }
   }
@@ -69,7 +70,7 @@ export async function tokenMeta(addresses: string[]): Promise<Map<string, TokenM
       const sym = res[3 * i].ok ? String(res[3 * i].value).slice(0, 24) : "";
       const name = res[3 * i + 1].ok ? String(res[3 * i + 1].value).slice(0, 64) : "";
       const dec = res[3 * i + 2].ok ? Number(res[3 * i + 2].value) : null;
-      const m: TokenMeta = { address: a, symbol: sym || "?", name: name || sym || "Unnamed token", decimals: dec !== null && dec <= 36 ? dec : null, kind: universeByAddr.get(a)?.kind ?? "token", feed: universeByAddr.get(a)?.feed ?? null, feedDescription: universeByAddr.get(a)?.feedDescription ?? null };
+      const m: TokenMeta = { address: a, symbol: sym || "?", name: name || sym || "Unnamed token", decimals: dec !== null && dec <= 36 ? dec : null, kind: universeByAddr.get(a)?.kind ?? "token", feed: universeByAddr.get(a)?.feed ?? null, feedDescription: universeByAddr.get(a)?.feedDescription ?? null, nameChecked: false };
       out.set(a, m);
       void cacheSet(`meta:${a}`, JSON.stringify(m), 86_400);
     });
@@ -77,7 +78,7 @@ export async function tokenMeta(addresses: string[]): Promise<Map<string, TokenM
   return out;
 }
 
-const fromUniverse = (u: UniverseToken): TokenMeta => ({ address: u.address.toLowerCase(), symbol: u.symbol, name: u.name, decimals: u.decimals, kind: u.kind, feed: u.feed, feedDescription: u.feedDescription });
+const fromUniverse = (u: UniverseToken): TokenMeta => ({ address: u.address.toLowerCase(), symbol: u.symbol, name: u.name, decimals: u.decimals, kind: u.kind, feed: u.feed, feedDescription: u.feedDescription, nameChecked: true });
 
 export type Price = { feed: string; description: string; answer: string; decimals: number; updatedAt: number; readAt: number };
 
@@ -164,7 +165,7 @@ export async function blockTimes(blocks: number[]): Promise<Map<number, number>>
  * name its deployer published with the source, shown as "self-declared"; `nameClash` names the curated label it copies when the
  * address differs.
  */
-export type SpenderFacts = { address: string; isContract: boolean; codeSize: number; declaredName: string | null; nameClash: string | null; sourcePublished: boolean | null; sourceChecked: string; label: string | null; reports: ReportCounts | null };
+export type SpenderFacts = { address: string; isContract: boolean; codeSize: number; declaredName: string | null; nameClash: string | null; clashKind: ClashKind | null; sourcePublished: boolean | null; sourceChecked: string; label: string | null; reports: ReportCounts | null };
 export type ReportCounts = { total: number; open: number; upheld: number; rejected: number; expired: number };
 
 

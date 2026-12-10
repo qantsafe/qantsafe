@@ -10,7 +10,7 @@ export function ReportRules() {
     ["Review", `Active reviewers vote uphold or reject. A side wins with ${PARAMS.quorum} votes, and resolve() works only after the ${PARAMS.reviewWaitHours}-hour wait, so a dispute always has time to arrive. Reporter and disputer cannot vote on their own report.`],
     ["Payouts", "Upheld: the reporter gets back their bond plus the disputer's. Rejected with a dispute: the disputer gets both bonds. Rejected without a dispute: the reporter's bond goes to the burn address. Payouts are credited and withdrawn by their owner."],
     ["Expiry", `A report with no decision after ${PARAMS.expiryDays} days can be expired by anyone; every bond goes back.`],
-    ["Reviewers", `A reviewer stakes ${eth(PARAMS.stakeWei)}. Founding reviewers are named at deploy; anyone else applies by staking and becomes active after ${PARAMS.quorum} admission votes and ${PARAMS.activationHours} hours. Reviewers can be removed by a quorum; the stake returns ${PARAMS.exitDays} days after leaving.`],
+    ["Reviewers", `A reviewer stakes ${eth(PARAMS.stakeWei)}. Founding reviewers are named at deploy; anyone else applies by staking and becomes active after ${PARAMS.quorum} admission votes and ${PARAMS.activationHours} hours. Reviewers can be removed by ${PARAMS.quorum} votes; the stake is never slashed and returns ${PARAMS.exitDays} days after leaving, also after a removal.`],
     ["No admin", "The contract has no owner, no pause and no upgrade. Its parameters are fixed at deploy."],
   ];
   return (

@@ -1,9 +1,9 @@
 import { BRAND, CHAIN, TOKEN, hasGithub } from "@/config/brand";
 import { PERMIT2, MULTICALL3 } from "@/config/chainfacts";
-import { CONTRACTS, DEPLOYED, PARAMS, reportsLive } from "@/config/contracts";
+import { CONTRACTS, DEPLOYED, PARAMS, reportsLive, reviewerPowers } from "@/config/contracts";
 import { UNIVERSE_META, UNIVERSE_SPENDERS, UNIVERSE_TOKENS } from "@/config/universe.generated";
 import { allowPublic, tooMany } from "@/lib/guard";
-import { RISK_RULES } from "@/lib/risk";
+import { NOT_A_GUARANTEE, RISK_RULES, SCORE_EXCEPTIONS } from "@/lib/risk";
 import { rpcBatch } from "@/lib/feeds/rpc";
 import { contractState } from "@/lib/server/reports";
 import { getStore } from "@/lib/server/store";
@@ -45,7 +45,10 @@ export async function GET(request: Request) {
           ? { address: CONTRACTS.reports, deployBlock: CONTRACTS.deployBlock, deployTx: DEPLOYED.deployTx || null, hasCode: code.reports, state }
           : { address: null, status: "not deployed yet", parameters: { ...PARAMS, bondWei: PARAMS.bondWei.toString(), stakeWei: PARAMS.stakeWei.toString() } },
       },
+      reviewerPowers: reviewerPowers(),
       riskRules: RISK_RULES,
+      scoreExceptions: SCORE_EXCEPTIONS,
+      scoreNote: NOT_A_GUARANTEE,
       lists: { builtAt: UNIVERSE_META, tokens: UNIVERSE_TOKENS.length, stockTokens: UNIVERSE_TOKENS.filter((t) => t.kind === "stock").length, pricedTokens: UNIVERSE_TOKENS.filter((t) => t.feed).length, spenders: UNIVERSE_SPENDERS.length },
       token: { symbol: BRAND.symbol, address: TOKEN.isLive ? BRAND.ca : null, status: TOKEN.isLive ? "launched" : "not launched" },
       source: hasGithub ? BRAND.github : null,

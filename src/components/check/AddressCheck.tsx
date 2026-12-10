@@ -6,6 +6,8 @@ import { encodeFunctionData, formatUnits } from "viem";
 import { CHAIN, explorerAddress, explorerTx, shortAddress } from "@/config/brand";
 import { PERMIT2 } from "@/config/chainfacts";
 import { ERC20_ABI, PERMIT2_ABI } from "@/lib/abi";
+import { ageUnconfirmed } from "@/lib/agegap";
+import { NOT_A_GUARANTEE } from "@/lib/risk";
 import { rpcCall, waitForReceipt, explain } from "@/lib/client";
 import { useWallet } from "@/components/wallet/WalletProvider";
 import { useWalletModal } from "@/components/wallet/WalletButton";
@@ -21,13 +23,13 @@ import { useWalletModal } from "@/components/wallet/WalletButton";
  */
 
 type Kind = "erc20" | "permit2";
-type PairIn = { kind: Kind; token: string; spender: string; block?: number; tx?: string; setAmount?: string };
+type PairIn = { kind: Kind; token: string; spender: string; block?: number; tx?: string; setAmount?: string; ageUnconfirmed?: boolean };
 type Seen = { kind: Kind; token: string; spender: string; setAmount: string; expiration: number; block: number; logIndex: number; tx: string };
 type Rule = { id: string; points: number; label: string; when: string };
 type Row = {
   kind: Kind;
-  token: { address: string; symbol: string; name: string; decimals: number | null; kind: "stock" | "token"; feed: string | null; feedDescription: string | null };
-  spender: { address: string; isContract: boolean; label: string | null; declaredName: string | null; nameClash: string | null; sourcePublished: boolean | null; sourceChecked: string; reports: { total: number; open: number; upheld: number; rejected: number; expired: number } | null };
+  token: { address: string; symbol: string; name: string; decimals: number | null; kind: "stock" | "token"; feed: string | null; feedDescription: string | null; nameChecked?: boolean };
+  spender: { address: string; isContract: boolean; label: string | null; declaredName: string | null; nameClash: string | null; clashKind?: "template" | "unique" | null; sourcePublished: boolean | null; sourceChecked: string; reports: { total: number; open: number; upheld: number; rejected: number; expired: number } | null };
   amount: string;
   unlimited: boolean;
   expiration: number;
@@ -38,6 +40,7 @@ type Row = {
   approvedBlock: number | null;
   approvedAt: number | null;
   approvedTx: string | null;
+  ageConfirmed: boolean;
   changedSince: boolean;
   fixedByToken: boolean;
   risk: { score: number; band: "low" | "medium" | "high"; hits: Rule[] };
@@ -119,10 +122,11 @@ export function AddressCheck({ owner }: { owner: string }) {
   const [revokeNote, setRevokeNote] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const pairs = useRef(new Map<string, PairIn>());
+  const gapsSeen = useRef<Gap[]>([]);
   const run = useRef(0);
 
   const readRows = useCallback(async () => {
-    const list = [...pairs.current.values()].slice(0, 600);
+    const list = [...pairs.current.values()].slice(0, 600).map((p) => ({ ...p, ageUnconfirmed: ageUnconfirmed(p, gapsSeen.current) }));
     const a = await patiently(() => postJson<RowsAnswer>("/api/allowances", { owner, pairs: list }));
     setAnswer(a);
     return a;
@@ -159,6 +163,7 @@ export function AddressCheck({ owner }: { owner: string }) {
           logs++;
         }
         gapList.push(...s.gaps);
+        gapsSeen.current = [...gapList];
         cursor = s.next;
         setProgress({ next: s.next, total: s.total, logs, waits });
         setGaps([...gapList]);
@@ -179,6 +184,7 @@ export function AddressCheck({ owner }: { owner: string }) {
   const start = useCallback(
     async (added: string[] = []) => {
       const id = ++run.current;
+      gapsSeen.current = [];
       setError(null);
       setPhase("quick");
       try {
@@ -424,7 +430,12 @@ export function AddressCheck({ owner }: { owner: string }) {
                     </label>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
-                        <span className="[overflow-wrap:anywhere]">{r.token.symbol || shortAddress(r.token.address)}</span>
+                        <span className={r.token.nameChecked ? "[overflow-wrap:anywhere]" : "qs-mono text-[14px] [overflow-wrap:anywhere]"}>{r.token.symbol || shortAddress(r.token.address)}</span>
+                        {r.token.nameChecked ? null : (
+                          <a href={explorerAddress(r.token.address)} target="_blank" rel="noreferrer" className="qs-chip hover:text-ink" title={`Token ${r.token.address}`} data-testid="unchecked-name-chip">
+                            name from the token contract, not checked · {shortAddress(r.token.address)}
+                          </a>
+                        )}
                         {r.token.kind === "stock" ? <span className="qs-chip">stock token</span> : null}
                         <span className="qs-chip">{r.kind === "permit2" ? "via Permit2" : "ERC-20 approve"}</span>
                         {r.fixedByToken ? (
@@ -446,14 +457,31 @@ export function AddressCheck({ owner }: { owner: string }) {
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {!r.spender.isContract ? <span className="qs-chip" data-tone="risk">wallet, no contract code</span> : null}
                         {r.spender.declaredName && !r.spender.label ? <span className="qs-chip" title="Name published with the source by whoever deployed the contract">self-declared name: {r.spender.declaredName}</span> : null}
-                        {r.spender.nameClash ? <span className="qs-chip" data-tone="amber">self-declared name matches the listed {r.spender.nameClash}, but at a different address</span> : null}
+                        {r.spender.nameClash && r.spender.clashKind === "template" ? (
+                          <span className="qs-chip" data-testid="name-template-chip" title="Forks of well-known protocols keep this contract name; it is chosen by the deployer">
+                            common contract name; not the listed {r.spender.nameClash} address
+                          </span>
+                        ) : r.spender.nameClash ? (
+                          <span className="qs-chip" data-tone="amber" data-testid="name-clash-chip">
+                            self-declared name matches the listed {r.spender.nameClash}, but at a different address
+                          </span>
+                        ) : null}
                         {r.spender.isContract && r.spender.sourcePublished === false ? <span className="qs-chip" data-tone="amber">no public source found</span> : null}
                         {r.spender.reports?.open ? <span className="qs-chip" data-tone="amber">reported, not resolved ({r.spender.reports.open})</span> : null}
                         {r.spender.reports?.upheld ? <span className="qs-chip" data-tone="risk">report upheld by reviewers ({r.spender.reports.upheld})</span> : null}
                       </div>
                     </div>
                     <div className="text-[13.5px] text-muted">
-                      {r.approvedTx ? (
+                      {!r.ageConfirmed ? (
+                        <span title="A block range newer than the approval log found for this pair could not be read, so a newer approval may exist" data-testid="age-unconfirmed">
+                          age not confirmed (newer blocks not read)
+                          {r.approvedTx ? (
+                            <a href={explorerTx(r.approvedTx)} target="_blank" rel="noreferrer" className="block text-[12.5px] text-faint hover:text-ink">
+                              latest log read: {daysAgo(r.approvedAt, now).replace("approved ", "")}
+                            </a>
+                          ) : null}
+                        </span>
+                      ) : r.approvedTx ? (
                         <a href={explorerTx(r.approvedTx)} target="_blank" rel="noreferrer" className="hover:text-ink">
                           {daysAgo(r.approvedAt, now)}
                         </a>
@@ -499,7 +527,7 @@ export function AddressCheck({ owner }: { owner: string }) {
           </div>
         ) : null}
         <p className="text-[13px] text-faint" data-testid="score-note">
-          A score counts the rules on the How it works page and nothing else. A low score does not mean an approval cannot be misused.{" "}
+          A score counts the rules on the How it works page and nothing else. A low score does not mean an approval cannot be misused. <span className="text-muted">{NOT_A_GUARANTEE}</span>{" "}
           <Link href="/docs#score" className="qs-link">
             Formula
           </Link>
