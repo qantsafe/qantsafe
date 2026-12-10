@@ -29,7 +29,7 @@ type Rule = { id: string; points: number; label: string; when: string };
 type Row = {
   kind: Kind;
   token: { address: string; symbol: string; name: string; decimals: number | null; kind: "stock" | "token"; feed: string | null; feedDescription: string | null; nameChecked?: boolean };
-  spender: { address: string; isContract: boolean; label: string | null; declaredName: string | null; nameClash: string | null; clashKind?: "template" | "unique" | null; sourcePublished: boolean | null; sourceChecked: string; reports: { total: number; open: number; upheld: number; rejected: number; expired: number } | null };
+  spender: { address: string; isContract: boolean; label: string | null; declaredName: string | null; nameClash: string | null; clashKind?: "known-fork" | "unknown" | null; sourcePublished: boolean | null; sourceChecked: string; reports: { total: number; open: number; upheld: number; rejected: number; expired: number } | null };
   amount: string;
   unlimited: boolean;
   expiration: number;
@@ -457,8 +457,8 @@ export function AddressCheck({ owner }: { owner: string }) {
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {!r.spender.isContract ? <span className="qs-chip" data-tone="risk">wallet, no contract code</span> : null}
                         {r.spender.declaredName && !r.spender.label ? <span className="qs-chip" title="Name published with the source by whoever deployed the contract">self-declared name: {r.spender.declaredName}</span> : null}
-                        {r.spender.nameClash && r.spender.clashKind === "template" ? (
-                          <span className="qs-chip" data-testid="name-template-chip" title="Forks of well-known protocols keep this contract name; it is chosen by the deployer">
+                        {r.spender.nameClash && r.spender.clashKind === "known-fork" ? (
+                          <span className="qs-chip" data-testid="name-template-chip" title="This address is on the curated list of known forks that keep this contract name">
                             common contract name; not the listed {r.spender.nameClash} address
                           </span>
                         ) : r.spender.nameClash ? (

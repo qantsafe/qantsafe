@@ -30,17 +30,19 @@ test("generic proxy names are not flagged as copies", () => {
   assert.equal(spenderNames(OTHER, "TransparentUpgradeableProxy").nameClash, null);
 });
 
-test("a template name on another address gets the informational clash, a protocol-unique name the warning", () => {
-  for (const name of ["NonfungiblePositionManager", "SwapRouter02", "UniswapV2Router02", "VaultV2"]) {
+test("any listed name at an unknown address is a warning, template names included", () => {
+  for (const name of ["NonfungiblePositionManager", "SwapRouter02", "UniswapV2Router02", "VaultV2", "AquaRouter", "RouteRacer", "Permit2"]) {
     const n = spenderNames(OTHER, name);
     assert.equal(n.nameClash, name, name);
-    assert.equal(n.clashKind, "template", name);
+    assert.equal(n.clashKind, "unknown", name);
   }
-  for (const name of ["AquaRouter", "RouteRacer", "Permit2"]) {
-    const n = spenderNames(OTHER, name);
-    assert.equal(n.nameClash, name, name);
-    assert.equal(n.clashKind, "unique", name);
-  }
+});
+
+test("only an address in the known forks list gets the neutral clash", () => {
+  const forks = [{ address: OTHER as `0x${string}`, protocol: "Example fork", source: "test" }];
+  assert.equal(spenderNames(OTHER, "SwapRouter02", forks).clashKind, "known-fork");
+  assert.equal(spenderNames(OTHER.toUpperCase().replace("0X", "0x"), "SwapRouter02", forks).clashKind, "known-fork");
+  assert.equal(spenderNames("0x3333333333333333333333333333333333333333", "SwapRouter02", forks).clashKind, "unknown");
 });
 
 test("the curated address itself gets no clash, whatever name it publishes", () => {

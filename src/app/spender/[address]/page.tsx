@@ -51,12 +51,12 @@ export default async function SpenderPage({ params }: { params: Promise<{ addres
             value={facts.label ? `${facts.label} (on QantSafe's spender list)` : facts.declaredName ? `${facts.declaredName} (self-declared by its deployer)` : "No name"}
             note={
               facts.nameClash
-                ? facts.clashKind === "template"
-                  ? `Common contract name; not the listed ${facts.nameClash} address. Names are chosen by the deployer.`
+                ? facts.clashKind === "known-fork"
+                  ? `Common contract name; not the listed ${facts.nameClash} address. This address is on the curated list of known forks.`
                   : `Uses the name ${facts.nameClash}, which belongs to a different address on the list.`
                 : undefined
             }
-            warn={facts.clashKind === "unique"}
+            warn={facts.clashKind !== "known-fork"}
           />
         </div>
       ) : null}
