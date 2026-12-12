@@ -1,8 +1,8 @@
 import { isAddress } from "@/config/brand";
 
 /*
- * QsafeReports on Robinhood Chain. Empty until the owner deploys it from the local /deploy page; then the address, the deploy
- * block and the deploy transaction go here (one place) and every page, /api/proof and llms.txt read them.
+ * QsafeReports on Robinhood Chain, deployed 12 Dec 2026. The address, the deploy block, the deploy transaction and the founders
+ * live here (one place) and every page, /api/proof and llms.txt read them.
  *
  * Economic parameters, fixed at deploy (reasons in the internal notes, "Economic parameters"):
  *   bond 0.005 ETH for a report and the same for a dispute, reviewer stake 0.01 ETH, 72 h review wait, 30-day expiry,
@@ -10,11 +10,15 @@ import { isAddress } from "@/config/brand";
  *   active when it opens, at least 2 (owner decision 12 Dec 2026, see quorumOf below).
  */
 export const DEPLOYED = {
-  reports: "" as string,
-  deployBlock: 0,
-  deployTx: "" as string,
+  reports: "0x2eb3de843303acc06f554e889aecbb8c9e527e0f" as string,
+  deployBlock: 136027953,
+  deployTx: "0x53304888175d6f5e67dc247ff73afa5e8af09d0a654049b9bf0dfa4d5ca67443" as string,
   /** Founding reviewers named in the constructor (team wallets), in order. */
-  founders: [] as string[],
+  founders: [
+    "0x9F780863c52428239b397eA4FE5F1A6a39d2e955",
+    "0x4B7ebB0615cfa7A698BabBC095c4598aaeEDCE32",
+    "0xc31e43Ce0991c27C22aEC3Bc3A913c169c250CDF",
+  ] as string[],
 };
 
 /** Parameters the deploy page passes to the constructor. Changing them after deploy is impossible. */

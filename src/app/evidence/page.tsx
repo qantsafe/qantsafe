@@ -26,6 +26,11 @@ export default async function Evidence() {
           </a>
         </p>
       ) : null}
+      {reportsLive() && EVIDENCE_TXS.length === 0 ? (
+        <p className="qs-body" data-testid="evidence-pending">
+          Only the deploy so far. The founders&apos; stakes, the team&apos;s first report, dispute, votes, resolve and revokes are added here as they are sent.
+        </p>
+      ) : null}
       {txs.length === 0 ? (
         <div className="qs-panel p-6" data-testid="evidence-empty">
           <p className="font-medium">Nothing here yet.</p>

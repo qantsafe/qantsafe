@@ -1,6 +1,6 @@
 # QantSafe
 
-A swap or deposit on Robinhood Chain usually starts with a token approval, often for an unlimited amount, and the approval stays in place after the swap. QantSafe lists the approvals any address has given (ERC-20 `approve` and Permit2), reads each one live from the chain, prices what the spender could still take with Chainlink feeds, and scores it with a formula anyone can read. The owner can then revoke from their own wallet. Bonded reports about spenders are written for the QsafeReports contract, which is not deployed yet: until it is, no report exists.
+A swap or deposit on Robinhood Chain usually starts with a token approval, often for an unlimited amount, and the approval stays in place after the swap. QantSafe lists the approvals any address has given (ERC-20 `approve` and Permit2), reads each one live from the chain, prices what the spender could still take with Chainlink feeds, and scores it with a formula anyone can read. The owner can then revoke from their own wallet. Bonded reports about spenders go to the QsafeReports contract, deployed on Robinhood Chain on 2026-12-12; reports can be decided once at least two reviewers have staked.
 
 The token approvals you gave on Robinhood Chain, with a risk score you can read. Revoke them in as few confirmations as your wallet allows.
 
@@ -10,7 +10,7 @@ This repository is the working code behind https://qantsafe.xyz (X: https://x.co
 
 - **What runs today.** Checking any address needs no wallet: a quick pass over listed tokens and spenders, a log scan of Permit2 and of the tokens the address holds or approved, live rows with value, age and score, a revoke preview (the chain estimates the exact calls from the checked address), and revoking from the owner's wallet (EIP-5792 batch when the wallet supports it, otherwise one confirmation per call; Permit2 `lockdown` for many pairs at once).
 - **Live data.** Every number comes from Robinhood Chain when a check runs: allowances, balances and contract code from the chain RPC, prices from Chainlink feeds on the chain, published source from Sourcify (and Blockscout when a key is configured). Nothing is typed in by hand.
-- **The contract is not deployed yet.** `QsafeReports` (bonded reports, bonded disputes, a staked reviewer quorum) is written and tested in `contracts/`. Until it is deployed, the site shows "not deployed yet" and no report exists. When it is live, the three founding reviewers are team wallets. There is no fixed quorum: every vote (on a report, an admission or a removal) needs a majority of the reviewers active when it opens, floor(n / 2) + 1 and never fewer than 2, and that count and the set of reviewers allowed to vote are fixed when the vote opens. With the three founders staked the quorum is 2, so until outside reviewers are admitted (by that same majority) every decision is the team's; the quorum grows as outside reviewers become active (3 of 4, 3 of 5), and while team wallets are a majority of the active reviewers the team still decides alone. Stakes are never slashed; a stake is returned 7 days after leaving, also after a removal. The site states this wherever reviewers appear.
+- **The contract is deployed; the reviewers have not staked yet.** `QsafeReports` (bonded reports, bonded disputes, a staked reviewer quorum) is live at `0x2eb3de843303acc06f554e889aecbb8c9e527e0f` on Robinhood Chain, with verified source. The three founding reviewers named in its constructor are team wallets, and on 2026-12-12 none of them had staked: with fewer than two active reviewers a report filed then can only expire after 30 days (both bonds returned). `/reports` and `/api/proof` read the stake state from the contract. No report, dispute or vote has been sent yet. There is no fixed quorum: every vote (on a report, an admission or a removal) needs a majority of the reviewers active when it opens, floor(n / 2) + 1 and never fewer than 2, and that count and the set of reviewers allowed to vote are fixed when the vote opens. With the three founders staked the quorum is 2, so until outside reviewers are admitted (by that same majority) every decision is the team's; the quorum grows as outside reviewers become active (3 of 4, 3 of 5), and while team wallets are a majority of the active reviewers the team still decides alone. Stakes are never slashed; a stake is returned 7 days after leaving, also after a removal. The site states this wherever reviewers appear.
 - **Planned, not built.** A spender reach view, alerts for an address, NFT approvals and a browser extension. They are listed on `/roadmap` as planned.
 - **What nothing here claims.** A low score or a green result is not a security guarantee: a low score means none of the published rules matched, not that the approval cannot be misused. Token names and symbols outside the proven list are read from each token's own contract and shown as data, not checked. A report is a claim by its reporter until reviewers decide. QantSafe checks today's risk, token approvals, and makes no post-quantum claim. `$QSAFE` has no promised value.
 
@@ -49,9 +49,10 @@ The browser run needs a local chain and the `playwright` package (not a dependen
 
 ### What was checked for this snapshot
 
-- 2026-12-12 (UTC), Node.js 25.8.2, forge 1.5.1: `npm run typecheck` exit 0; `npm test` 64 pass / 0 fail; `next build` 30 routes; `forge test` (without the fork suite) 55 passed: 29 unit, hostile and fuzz tests in `QsafeReports.t.sol`, 19 quorum tests in `QsafeQuorum.t.sol`, 7 invariants in `QsafeInvariant.t.sol`.
+- 2026-12-12 (UTC), before the deploy, Node.js 25.8.2, forge 1.5.1: `npm run typecheck` exit 0; `npm test` 64 pass / 0 fail; `next build` 30 routes; `forge test` (without the fork suite) 55 passed: 29 unit, hostile and fuzz tests in `QsafeReports.t.sol`, 19 quorum tests in `QsafeQuorum.t.sol`, 7 invariants in `QsafeInvariant.t.sol`.
 - Earlier on 2026-12-12, before the brand files were added: `verify-deployment` 9/9 PASS against a local deployment and the browser run 49/49 PASS on a local chain (wallet dialog, check, preview, sequential and batched revoke, report, dispute, votes, resolve, withdraw, reviewer admission and the majority quorum). Not re-run for this snapshot, nor the fork suite.
-- Not run: a deployment on Robinhood Chain (the contract is not deployed yet).
+- 2026-12-12, after the deploy on Robinhood Chain (block 136027953, 3,630,250 gas): `npm run verify-deployment` against mainnet 10/10 PASS (bytecode equals this repository, constructor arguments, `quorumOf(0..8)` = 2,2,2,2,3,3,4,4,5, the three founders registered and equal to `src/config/contracts.ts`, balance = credit + bonds + stakes); source verified on Blockscout and an exact match on Sourcify; `npm test` 68 pass / 0 fail; `next build` 29 routes; `forge test` 55 passed.
+- Not run on mainnet yet: stakes, reports, disputes, votes and revokes by the team (listed on `/evidence` as they are sent).
 
 ## Look at the site
 
@@ -67,14 +68,16 @@ Open http://localhost:4963. Checking addresses works with no configuration, on p
 
 | Contract | Address | Explorer |
 |---|---|---|
-| QsafeReports | not deployed yet | — |
+| QsafeReports | `0x2eb3de843303acc06f554e889aecbb8c9e527e0f` | [Blockscout](https://robinhoodchain.blockscout.com/address/0x2eb3de843303acc06f554e889aecbb8c9e527e0f?tab=contract) (verified) |
+
+Deployed 2026-12-12 in block 136027953, transaction `0x53304888175d6f5e67dc247ff73afa5e8af09d0a654049b9bf0dfa4d5ca67443`. Constructor: bond 0.005 ETH, reviewer stake 0.01 ETH, founding reviewers (team wallets) `0x9F780863c52428239b397eA4FE5F1A6a39d2e955`, `0x4B7ebB0615cfa7A698BabBC095c4598aaeEDCE32`, `0xc31e43Ce0991c27C22aEC3Bc3A913c169c250CDF`.
 
 QsafeReports records reports about spenders. A report carries an ETH bond and a transaction hash as evidence; within 72 hours anyone except the reporter can dispute it with the same bond; reviewers who were active when the report was filed vote, and `resolve` works once a side has the report's quorum (`quorumFor(id)`: a majority of the reviewers active at filing, at least 2) and more votes than the other side, and the 72-hour wait has passed. A report filed while fewer than two reviewers are active can only expire. Upheld: the reporter gets both bonds. Rejected with a dispute: the disputer gets both. Rejected without a dispute: the bond goes to the burn address. After 30 days without a decision anyone can expire the report and both bonds return. Reviewers stake ETH, are admitted or removed by a majority of the reviewers active when that vote opened (a reviewer never votes on their own removal; an admission or removal vote that has not passed within 30 days starts again from zero), and get their stake back 7 days after leaving, also when removed: stakes are never slashed. Payouts are credited and withdrawn by their owner. The contract has no owner, no admin, no fee, no pause and no upgrade; the ETH it holds is only bonds, stakes and credits, and a test checks that its balance always equals their sum. It uses `block.timestamp` only (on this chain `block.number` inside the EVM is the parent chain's number).
 
 ## Verify a deployment
 
 ```
-npm run verify-deployment -- --reports 0x… --tx 0x…
+npm run verify-deployment -- --reports 0x2eb3de843303acc06f554e889aecbb8c9e527e0f --tx 0x53304888175d6f5e67dc247ff73afa5e8af09d0a654049b9bf0dfa4d5ca67443
 ```
 
 The script reads the creation transaction on Robinhood Chain, checks that it carries the bytecode built from this repository and created that address, decodes the constructor arguments and compares them with `src/config/contracts.ts`, reads them back from the contract, checks every founding reviewer is registered and that the balance equals credit + bonds + stakes. It prints PASS or FAIL per check and exits 0 only when all pass. `node scripts/explorer-kit.mjs --reports 0x… --tx 0x… --out <dir>` writes the standard JSON input and constructor arguments for Blockscout.
@@ -120,7 +123,7 @@ $QSAFE is the QantSafe token on Robinhood Chain. Contract address: announced on 
 | `BLOCKSCOUT_API_KEY` | Second source for published contract source | `proapi_…` |
 
 3. After the deploy, `/` answers 200, `/api/health` shows chain id 4663 and `/api/proof` lists Permit2 and Multicall3 with code.
-4. Contract: `npm run contracts:artifacts`, then `npm start` and open `http://localhost:4963/deploy` (local only; a 404 on any other host). The constructor takes `(bond, reviewerStake, founders[])`; the page passes the values in `src/config/contracts.ts` (0.005 ETH, 0.01 ETH) and the founder wallets you paste (at least 2; three planned). Put the address, block, transaction and founders into `DEPLOYED` in `src/config/contracts.ts`, run `npm run verify-deployment`, and have each founder call `stake()`.
+4. Contract: `npm run contracts:artifacts`, then deploy the creation code in `src/lib/contracts/bytecode.json` from your own wallet (for example with `forge create`) with the constructor `(bond, reviewerStake, founders[])`: the values in `src/config/contracts.ts` (0.005 ETH, 0.01 ETH) and at least two founder wallets. Put the address, block, transaction and founders into `DEPLOYED` in `src/config/contracts.ts`, run `npm run verify-deployment`, and have each founder call `stake()`.
 
 ## Contributing
 

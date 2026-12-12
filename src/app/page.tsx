@@ -71,7 +71,7 @@ export default function Home() {
           <p className="qs-eyebrow">Reports</p>
           <h2 className="qs-h3 text-[28px]">Claims about spenders cost a bond</h2>
           <p className="qs-body">
-            On the QsafeReports contract a report carries a {Number(PARAMS.bondWei) / 1e18} ETH bond and a transaction as evidence. Anyone can dispute it with the same bond, and a majority of the staked reviewers active when it was filed decides (at least {MIN_QUORUM} votes). The founding reviewers are team wallets, so until outside reviewers are admitted every decision is the team's; stakes are never slashed. {reportsLive() ? "" : "The contract is not deployed yet."}
+            On the QsafeReports contract a report carries a {Number(PARAMS.bondWei) / 1e18} ETH bond and a transaction as evidence. Anyone can dispute it with the same bond, and a majority of the staked reviewers active when it was filed decides (at least {MIN_QUORUM} votes). The founding reviewers are team wallets, so until outside reviewers are admitted every decision is the team's; stakes are never slashed. {reportsLive() ? `It is live on ${CHAIN.name}; whether the founders have staked, and so whether a report can be decided yet, is read from the contract on the Reports page.` : "The contract is not deployed yet."}
           </p>
           <Link href="/reports" className="qs-btn qs-btn-ghost justify-self-start">
             Read the rules

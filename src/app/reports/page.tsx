@@ -5,6 +5,7 @@ import { contractState, listReports } from "@/lib/server/reports";
 import { ReportList } from "@/components/reports/ReportList";
 import { ReportRules } from "@/components/reports/Rules";
 import { ReviewerActions, WithdrawCredit } from "@/components/reports/ReportActions";
+import { founderStake } from "@/lib/founderStake";
 import { pageMeta } from "@/lib/seo";
 import { unixNow } from "@/lib/time";
 
@@ -17,13 +18,14 @@ export default async function ReportsPage() {
   const live = reportsLive();
   const [state, reports] = live ? await Promise.all([contractState().catch(() => null), listReports(100).catch(() => [])]) : [null, []];
   const now = unixNow();
+  const stake = state ? founderStake(DEPLOYED.founders, state.reviewers, state.activeCount) : null;
   return (
     <div className="qs-wrap grid gap-8 pb-10 pt-10">
       <div className="grid max-w-[820px] gap-3">
         <p className="qs-eyebrow qs-rise">Reports</p>
         <h1 className="qs-h2 qs-rise">Spender reports, with a bond on each side</h1>
         <p className="qs-lead qs-rise">
-          A report says &quot;this spender took tokens it should not have&quot;, with a transaction as evidence. It is a claim by its reporter until reviewers decide. The reviewers are team wallets today: a majority of the active reviewers decides, {quorumOf(FOUNDERS_AT_DEPLOY)} of the {FOUNDERS_AT_DEPLOY} founders (details under Reviewers below).
+          A report says &quot;this spender took tokens it should not have&quot;, with a transaction as evidence. It is a claim by its reporter until reviewers decide. The reviewers are team wallets today: a majority of the active reviewers decides, {quorumOf(FOUNDERS_AT_DEPLOY)} of the {FOUNDERS_AT_DEPLOY} founders once they have staked (details under Reviewers below).
         </p>
       </div>
 
@@ -44,6 +46,12 @@ export default async function ReportsPage() {
       ) : (
         <p className="qs-alert">The contract could not be read right now.</p>
       )}
+
+      {stake ? (
+        <p className={stake.quorumNow === null ? "qs-alert" : "qs-body"} data-testid="founder-stake">
+          {stake.sentence}
+        </p>
+      ) : null}
 
       {live ? (
         <section className="grid gap-3">

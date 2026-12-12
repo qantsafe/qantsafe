@@ -1,5 +1,5 @@
 import { BRAND, CHAIN, TOKEN, hasGithub } from "@/config/brand";
-import { CONTRACTS, PARAMS, QUORUM_RULE, reportsLive, reportsSentence, reviewerPowers } from "@/config/contracts";
+import { CONTRACTS, DEPLOYED, PARAMS, QUORUM_RULE, reportsLive, reportsSentence, reviewerPowers } from "@/config/contracts";
 import { NOT_A_GUARANTEE, RISK_RULES, SCORE_EXCEPTIONS } from "@/lib/risk";
 
 export const dynamic = "force-static";
@@ -14,6 +14,7 @@ export function GET() {
     `- /check and /address/<address>: ERC-20 and Permit2 approvals of any ${CHAIN.name} address (chain id ${CHAIN.id}), read live, with an open risk score. No wallet needed.`,
     "- Revoke from the owner's wallet: approve(spender, 0) per ERC-20 pair, Permit2 lockdown for Permit2 pairs; EIP-5792 batch when the wallet supports it.",
     `- QsafeReports: ${reportsLive() ? CONTRACTS.reports : "not deployed yet"}. Bond ${Number(PARAMS.bondWei) / 1e18} ETH, reviewer stake ${Number(PARAMS.stakeWei) / 1e18} ETH, quorum: ${QUORUM_RULE}.`,
+    ...(reportsLive() ? [`- Founding reviewers (team wallets): ${DEPLOYED.founders.join(", ")}. Whether they have staked is read from the contract at ${BRAND.url}/api/proof (contracts.qsafeReports.founderStake); a report filed while fewer than 2 reviewers are active can only expire.`] : []),
     ...reviewerPowers().map((t) => `- ${t}`),
     "",
     "## Risk score rules",

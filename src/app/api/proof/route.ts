@@ -6,6 +6,7 @@ import { allowPublic, tooMany } from "@/lib/guard";
 import { NOT_A_GUARANTEE, RISK_RULES, SCORE_EXCEPTIONS } from "@/lib/risk";
 import { rpcBatch } from "@/lib/feeds/rpc";
 import { contractState } from "@/lib/server/reports";
+import { founderStake } from "@/lib/founderStake";
 import { getStore } from "@/lib/server/store";
 import { ok } from "@/lib/server/respond";
 
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
         permit2: { address: PERMIT2, hasCode: code.permit2 ?? null },
         multicall3: { address: MULTICALL3, hasCode: code.multicall3 ?? null },
         qsafeReports: reportsLive()
-          ? { address: CONTRACTS.reports, deployBlock: CONTRACTS.deployBlock, deployTx: DEPLOYED.deployTx || null, hasCode: code.reports, state }
+          ? { address: CONTRACTS.reports, deployBlock: CONTRACTS.deployBlock, deployTx: DEPLOYED.deployTx || null, hasCode: code.reports, founders: DEPLOYED.founders, founderStake: state ? founderStake(DEPLOYED.founders, state.reviewers, state.activeCount) : null, state }
           : { address: null, status: "not deployed yet", parameters: { ...PARAMS, bondWei: PARAMS.bondWei.toString(), stakeWei: PARAMS.stakeWei.toString(), quorum: QUORUM_RULE } },
       },
       reviewerPowers: reviewerPowers(),
