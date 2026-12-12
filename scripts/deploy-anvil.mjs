@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Local chain only: deploys QsafeReports to an anvil node started with --chain-id 4663 (bond 0.005 ETH, stake 0.01 ETH,
-// quorum 2, founders = anvil dev accounts 1..3), stakes the three founders, and prints addresses, tx hashes and gas as JSON.
+// founders = anvil dev accounts 1..3; quorum is a majority of active reviewers, 2 of 3), stakes the three founders, and prints addresses, tx hashes and gas as JSON.
 // Also puts Permit2's runtime code at its canonical address when the local node has none (copied from the chain via --permit2-code).
 // Uses anvil's well-known public dev keys; refuses any RPC that is not on localhost.
 //   node scripts/deploy-anvil.mjs http://127.0.0.1:4983
@@ -32,7 +32,7 @@ const wait = async (hash, label) => {
   return r;
 };
 const founders = accounts.slice(1, 4).map((a) => a.address);
-const deployTx = await wallets[0].deployContract({ abi, bytecode: art.QsafeReports, args: [parseEther("0.005"), parseEther("0.01"), 2n, founders] });
+const deployTx = await wallets[0].deployContract({ abi, bytecode: art.QsafeReports, args: [parseEther("0.005"), parseEther("0.01"), founders] });
 const d = await wait(deployTx, "deploy QsafeReports");
 const reports = d.contractAddress;
 for (let i = 1; i <= 3; i++) await wait(await wallets[i].writeContract({ address: reports, abi, functionName: "stake", value: parseEther("0.01") }), `stake founder ${i}`);

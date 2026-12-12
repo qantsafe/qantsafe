@@ -5,8 +5,9 @@ import { isAddress } from "@/config/brand";
  * block and the deploy transaction go here (one place) and every page, /api/proof and llms.txt read them.
  *
  * Economic parameters, fixed at deploy (reasons in the internal notes, "Economic parameters"):
- *   bond 0.005 ETH for a report and the same for a dispute, reviewer stake 0.01 ETH, quorum 2, 72 h review wait,
- *   30-day expiry, 72 h reviewer activation, 7-day reviewer exit.
+ *   bond 0.005 ETH for a report and the same for a dispute, reviewer stake 0.01 ETH, 72 h review wait, 30-day expiry,
+ *   72 h reviewer activation, 7-day reviewer exit. The quorum is not a parameter: every vote needs a majority of the reviewers
+ *   active when it opens, at least 2 (owner decision 12 Dec 2026, see quorumOf below).
  */
 export const DEPLOYED = {
   reports: "" as string,
@@ -20,7 +21,6 @@ export const DEPLOYED = {
 export const PARAMS = {
   bondWei: 5_000_000_000_000_000n, // 0.005 ETH
   stakeWei: 10_000_000_000_000_000n, // 0.01 ETH
-  quorum: 2,
   reviewWaitHours: 72,
   expiryDays: 30,
   activationHours: 72,
@@ -48,17 +48,30 @@ export function reportsSentence(): string {
 /** Founding reviewers the team names in the constructor (team wallets); the deployed list wins once it exists. */
 export const FOUNDERS_AT_DEPLOY = 3;
 
+/** Smallest quorum of any vote (QsafeReports.MIN_QUORUM). */
+export const MIN_QUORUM = 2;
+
 /**
- * Reviewer powers stated exactly as QsafeReports enforces them (QUORUM is an immutable constructor value; stakes are only ever
- * credited back). Used on /reports, /report/[id], /docs, /api/proof and llms.txt so every page says the same thing.
+ * Mirror of QsafeReports.quorumOf: a majority of `active` reviewers, floor(active / 2) + 1, never less than MIN_QUORUM.
+ * The contract applies it to the active count snapshotted when a vote opens (report filed, first admission or removal vote).
+ */
+export function quorumOf(active: number): number {
+  return Math.max(MIN_QUORUM, Math.floor(Math.max(0, active) / 2) + 1);
+}
+
+/** The quorum rule in one phrase, for parameter lists. */
+export const QUORUM_RULE = `a majority of the reviewers active when the vote opens, at least ${MIN_QUORUM}`;
+
+/**
+ * Reviewer powers stated exactly as QsafeReports enforces them (majority-of-active quorum, snapshotted per vote; stakes are only
+ * ever credited back). Used on /reports, /report/[id], /docs, /api/proof and llms.txt so every page says the same thing.
  */
 export function reviewerPowers(): string[] {
   const n = DEPLOYED.founders.length || FOUNDERS_AT_DEPLOY;
-  const q = PARAMS.quorum;
   return [
-    `QUORUM is fixed at ${q} and cannot change after deploy. The ${n} founding reviewers are team wallets; any ${q} of them can uphold or reject a report, admit a reviewer or remove one. Until outside reviewers are admitted, every decision is the team's.`,
-    `Admitting a reviewer takes ${q} votes from active reviewers, so outside reviewers join only if the team admits them, and while ${q} team wallets are active reviewers they can remove any other reviewer.`,
-    `Stakes are never slashed: a stake is returned ${PARAMS.exitDays} days after leaving, also after a removal. It limits spam; it is not a penalty.`,
+    `There is no fixed quorum. Every vote (on a report, an admission or a removal) needs a majority of the reviewers who are active when it opens: half of them rounded down, plus one, and never fewer than ${MIN_QUORUM}. The count is taken when the vote opens, so admitting, removing or activating reviewers later does not change a vote that is already running, and only reviewers who were active at that moment can vote in it.`,
+    `The ${n} founding reviewers are team wallets. With the ${n} of them staked the quorum is ${quorumOf(n)}, so until outside reviewers are active every decision is the team's. Outside reviewers join only if a majority of the active reviewers admits them; the quorum then grows with them (${quorumOf(n + 1)} of ${n + 1}, ${quorumOf(n + 2)} of ${n + 2}), and while team wallets are a majority of the active reviewers the team still decides alone.`,
+    `A reviewer never votes on their own removal or on a report they filed or disputed. Stakes are never slashed: a stake is returned ${PARAMS.exitDays} days after leaving, also after a removal. It limits spam; it is not a penalty.`,
   ];
 }
 

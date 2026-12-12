@@ -4,8 +4,9 @@ import { BRAND, DOMAIN_LIVE } from "@/config/brand";
 /*
  * Keeps *.vercel.app from competing with the real domain in search results:
  * the production deployment's vercel.app host redirects to the domain, and
- * preview deployments are marked noindex. Until DOMAIN_LIVE is true the production vercel.app host is
- * served as is (also noindex), because the domain does not resolve yet.
+ * preview deployments are marked noindex. While DOMAIN_LIVE is false the production vercel.app host is
+ * served as is (also noindex). www always redirects to the apex. Since 12 Dec 2026 the site is self-hosted on Coolify at
+ * the domain (DOMAIN_LIVE true), where no vercel.app host exists.
  */
 export function proxy(request: NextRequest) {
   const host = (request.headers.get("host") ?? "").toLowerCase();

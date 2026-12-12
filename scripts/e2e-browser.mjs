@@ -32,9 +32,16 @@ const wallet = (acct, batch) => `(() => {
   window.addEventListener("eip6963:requestProvider", announce); announce();
 })();`;
 
+// Anvil dev account 6: an outside reviewer who applies after report 0 is filed (majority-of-active quorum path).
+const OUTSIDER = "0x976EA74026E726554dB657fA54763abd0C3a0aa9";
+const txLine = async (page) => {
+  await page.waitForFunction(() => /Done|refuse|fail/i.test(document.querySelector("[data-testid=tx-line]")?.textContent ?? ""), null, { timeout: 60000 });
+  return page.locator("[data-testid=tx-line]").first().textContent();
+};
 const browser = await chromium.launch({ channel: "chrome" });
 async function actor(acct, batch = false, width = 1280) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  // bypassCSP: the site's CSP forbids eval, which Playwright's waitForFunction polling needs; the page itself is unchanged.
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, bypassCSP: true });
   await ctx.addInitScript(wallet(acct, batch));
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("pageerror", e.message));
@@ -146,6 +153,32 @@ ok("reports page lists report 0 open", (await reportsPage()).includes("Reported,
   ok("dispute filed", (await page.locator("[data-testid=tx-line]").textContent()).includes("Done"));
   await ctx.close();
 }
+// An outsider applies and two founders admit it (3 active: quorum 2). It becomes active only after 72 h, after report 0 was filed.
+{
+  const { ctx, page } = await actor(OUTSIDER);
+  await page.goto(BASE + "/");
+  await connect(page);
+  await page.goto(`${BASE}/reports`);
+  await page.locator("[data-testid=reviewer-actions] button", { hasText: "and apply" }).click();
+  ok("outsider staked and applied", (await txLine(page)).includes("Done"));
+  await ctx.close();
+}
+for (const f of E.founders.slice(0, 2)) {
+  const { ctx, page } = await actor(f);
+  await page.goto(BASE + "/");
+  await connect(page);
+  await page.goto(`${BASE}/reports`);
+  await page.locator("[data-testid=reviewer-actions] button", { hasText: "Vote to admit" }).first().click();
+  ok(`admission vote by founder ${f.slice(0, 6)}`, (await txLine(page)).includes("Done"));
+  await ctx.close();
+}
+{
+  const { ctx, page } = await actor("0x0000000000000000000000000000000000000001");
+  await page.goto(`${BASE}/report/0`);
+  const t = await page.locator("main").textContent();
+  ok("report 0 states its snapshot quorum (2 of 3)", t.includes("quorum 2: a majority of the 3 reviewers active when it was filed"), t.match(/quorum[^)]*\)/)?.[0]);
+  await ctx.close();
+}
 for (const f of E.founders.slice(0, 2)) {
   const { ctx, page } = await actor(f);
   await page.goto(BASE + "/");
@@ -167,6 +200,17 @@ for (const f of E.founders.slice(0, 2)) {
   ok("resolve before 72 h refused in words", early.includes("72-hour review wait"), early);
   await rpc("evm_increaseTime", [72 * 3600 + 5]);
   await rpc("evm_mine", []);
+  {
+    // The outsider is active now, but it was not when report 0 was filed: the contract refuses its vote, and the site says why.
+    const o = await actor(OUTSIDER);
+    await o.page.goto(BASE + "/");
+    await connect(o.page);
+    await o.page.goto(`${BASE}/report/0`);
+    await o.page.locator("[data-testid=report-controls] button", { hasText: "Vote: uphold" }).click();
+    const t = await txLine(o.page);
+    ok("reviewer activated after filing cannot vote on report 0", t.includes("not an active reviewer when the report was filed"), t);
+    await o.ctx.close();
+  }
   await page.reload();
   await page.locator("[data-testid=report-controls] button", { hasText: "Resolve" }).click();
   await page.waitForFunction(() => /Done|refuse|fail/i.test(document.querySelector("[data-testid=tx-line]")?.textContent ?? ""), null, { timeout: 60000 });
@@ -184,6 +228,53 @@ for (const f of E.founders.slice(0, 2)) {
   await page.locator("button", { hasText: "Withdraw" }).click();
   await page.waitForFunction(() => /Done|refuse|fail/i.test(document.querySelector("[data-testid=tx-line]")?.textContent ?? ""), null, { timeout: 60000 });
   ok("reporter withdrew 0.01 ETH", (await page.locator("[data-testid=tx-line]").textContent()).includes("Done"));
+  await ctx.close();
+}
+// 4. Report 1 is filed with 4 active reviewers: quorum 3, so two founders are not enough.
+{
+  const { ctx, page } = await actor(E.wallet);
+  await page.goto(BASE + "/");
+  await connect(page);
+  await page.goto(`${BASE}/spender/${E.spender.toLowerCase()}`);
+  await page.fill("[data-testid=file-report] input", E.tx.drain);
+  await page.waitForSelector("[data-testid=evidence-result]");
+  await page.fill("[data-testid=file-report] textarea", "Local run: second report, four active reviewers.");
+  await page.locator("[data-testid=file-report] button").click();
+  ok("report 1 filed", (await txLine(page)).includes("Done"));
+  await ctx.close();
+}
+{
+  const { ctx, page } = await actor("0x0000000000000000000000000000000000000001");
+  await page.goto(`${BASE}/reports`);
+  const box = await page.locator("[data-testid=reports-state]").textContent();
+  ok("reports page shows 4 active reviewers, quorum 3", box.includes("4 / 3"), box);
+  await page.goto(`${BASE}/report/1`);
+  const t = await page.locator("main").textContent();
+  ok("report 1 states quorum 3 of 4", t.includes("quorum 3: a majority of the 4 reviewers active when it was filed"), t.match(/quorum[^)]*\)/)?.[0]);
+  await ctx.close();
+}
+for (const f of [...E.founders.slice(0, 2), OUTSIDER]) {
+  const { ctx, page } = await actor(f);
+  await page.goto(BASE + "/");
+  await connect(page);
+  await page.goto(`${BASE}/report/1`);
+  if (f === OUTSIDER) {
+    await rpc("evm_increaseTime", [72 * 3600 + 5]);
+    await rpc("evm_mine", []);
+    await page.reload();
+    await page.locator("[data-testid=report-controls] button", { hasText: "Resolve" }).click();
+    const t = await txLine(page);
+    ok("two of four votes do not resolve report 1", t.includes("neither side has a quorum"), t);
+    await page.reload();
+  }
+  await page.locator("[data-testid=report-controls] button", { hasText: "Vote: uphold" }).click();
+  ok(`report 1 vote by ${f.slice(0, 6)}`, (await txLine(page)).includes("Done"));
+  if (f === OUTSIDER) {
+    await page.waitForTimeout(2000);
+    await page.goto(`${BASE}/report/1`);
+    await page.locator("[data-testid=report-controls] button", { hasText: "Resolve" }).click();
+    ok("third vote reaches quorum 3, report 1 resolves", (await txLine(page)).includes("Done"));
+  }
   await ctx.close();
 }
 {

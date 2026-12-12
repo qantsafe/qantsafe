@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CHAIN, explorerAddress, shortAddress } from "@/config/brand";
-import { CONTRACTS, DEPLOYED, PARAMS, reportsLive, reviewerPowers } from "@/config/contracts";
+import { CONTRACTS, DEPLOYED, FOUNDERS_AT_DEPLOY, PARAMS, QUORUM_RULE, quorumOf, reportsLive, reviewerPowers } from "@/config/contracts";
 import { contractState, listReports } from "@/lib/server/reports";
 import { ReportList } from "@/components/reports/ReportList";
 import { ReportRules } from "@/components/reports/Rules";
@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/seo";
 import { unixNow } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta({ path: "/reports", title: "Spender reports | QantSafe", description: `Reports about spenders on Robinhood Chain, filed with a bond, open to a bonded dispute, and decided by a staked reviewer quorum on the QsafeReports contract.${reportsLive() ? "" : " The contract is not deployed yet."}` });
+export const metadata = pageMeta({ path: "/reports", title: "Spender reports | QantSafe", description: `Reports about spenders on Robinhood Chain, filed with a bond, open to a bonded dispute, and decided by a majority of staked reviewers on the QsafeReports contract.${reportsLive() ? "" : " The contract is not deployed yet."}` });
 
 const ROLE = ["None", "Founder, not staked yet", "Candidate", "Member", "Leaving", "Gone"];
 
@@ -23,7 +23,7 @@ export default async function ReportsPage() {
         <p className="qs-eyebrow qs-rise">Reports</p>
         <h1 className="qs-h2 qs-rise">Spender reports, with a bond on each side</h1>
         <p className="qs-lead qs-rise">
-          A report says &quot;this spender took tokens it should not have&quot;, with a transaction as evidence. It is a claim by its reporter until reviewers decide. The reviewers are team wallets today: any {PARAMS.quorum} of them decide (details under Reviewers below).
+          A report says &quot;this spender took tokens it should not have&quot;, with a transaction as evidence. It is a claim by its reporter until reviewers decide. The reviewers are team wallets today: a majority of the active reviewers decides, {quorumOf(FOUNDERS_AT_DEPLOY)} of the {FOUNDERS_AT_DEPLOY} founders (details under Reviewers below).
         </p>
       </div>
 
@@ -31,14 +31,14 @@ export default async function ReportsPage() {
         <div className="qs-panel grid gap-2 p-6" data-testid="reports-not-deployed">
           <p className="font-medium">QsafeReports is not deployed yet.</p>
           <p className="qs-body">
-            The contract, its tests and its deploy parameters are in the source. Until it is on {CHAIN.name}, no report exists and no spender on this site shows a report. Planned parameters: bond {Number(PARAMS.bondWei) / 1e18} ETH, reviewer stake {Number(PARAMS.stakeWei) / 1e18} ETH, quorum {PARAMS.quorum}.
+            The contract, its tests and its deploy parameters are in the source. Until it is on {CHAIN.name}, no report exists and no spender on this site shows a report. Planned parameters: bond {Number(PARAMS.bondWei) / 1e18} ETH, reviewer stake {Number(PARAMS.stakeWei) / 1e18} ETH, quorum: {QUORUM_RULE}.
           </p>
         </div>
       ) : state ? (
         <div className="grid gap-3 md:grid-cols-4" data-testid="reports-state">
           <Box label="Contract" value={shortAddress(CONTRACTS.reports)} href={explorerAddress(CONTRACTS.reports)} />
           <Box label="Reports filed" value={String(state.reportCount)} />
-          <Box label="Active members" value={String(state.memberCount)} />
+          <Box label="Active reviewers / quorum now" value={`${state.activeCount} / ${state.quorum}`} />
           <Box label="Bond / stake" value={`${Number(state.bond) / 1e18} / ${Number(state.stake) / 1e18} ETH`} />
         </div>
       ) : (

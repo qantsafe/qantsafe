@@ -45,7 +45,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         </Line>
         <Line k="Note">{r.note ?? "—"}</Line>
         <Line k="Dispute">{r.disputer ? <>{addrLink(r.disputer)} at {utc(r.disputedAt)}: {r.disputeNote ?? "—"}</> : `None yet (window closes ${utc(r.filedAt + PARAMS.reviewWaitHours * 3600)})`}</Line>
-        <Line k="Votes">{r.upholdVotes} uphold, {r.rejectVotes} reject (quorum {PARAMS.quorum})</Line>
+        <Line k="Votes">{r.upholdVotes} uphold, {r.rejectVotes} reject (quorum {r.quorum}: a majority of the {r.activeAtFiling} reviewers active when it was filed, at least 2)</Line>
         {r.closedAt ? <Line k="Closed">{utc(r.closedAt)}</Line> : null}
       </div>
       <ul className="grid list-disc gap-1 pl-5 text-[13.5px] text-faint" data-testid="reviewer-powers">

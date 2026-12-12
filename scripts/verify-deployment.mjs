@@ -2,9 +2,10 @@
 // Checks a QsafeReports deployment against this repository, using only the chain:
 //   node scripts/verify-deployment.mjs --reports 0x… --tx 0x…
 // 1. chain id is 4663; 2. the creation transaction carries this repository's compiled QsafeReports bytecode followed by
-// constructor arguments, and created exactly that address; 3. BOND, REVIEWER_STAKE and QUORUM read from the contract equal
-// the decoded arguments and src/config/contracts.ts PARAMS; 4. every founder in the arguments is registered as a reviewer;
-// 5. the contract's ETH balance equals credit + bonds + stakes (its accounting invariant).
+// constructor arguments, and created exactly that address; 3. BOND and REVIEWER_STAKE read from the contract equal the
+// decoded arguments and src/config/contracts.ts PARAMS, and quorumOf(0..8) is the majority rule (2,2,2,2,3,3,4,4,5) the site
+// states; 4. every founder in the arguments is registered as a reviewer, and src/config/contracts.ts DEPLOYED.founders (when
+// filled) lists exactly them in order; 5. the contract's ETH balance equals credit + bonds + stakes (its accounting invariant).
 // RPC: VERIFY_RPC_URL if set (any URL), otherwise the official Robinhood Chain RPC resolved over DNS-over-HTTPS.
 // Exit code 0 only when every check passes.
 import { readFileSync } from "node:fs";
@@ -26,8 +27,8 @@ const cfg = readFileSync(new URL("../src/config/contracts.ts", import.meta.url),
 const want = {
   bond: BigInt(/bondWei: ([\d_]+)n/.exec(cfg)[1].replaceAll("_", "")),
   stake: BigInt(/stakeWei: ([\d_]+)n/.exec(cfg)[1].replaceAll("_", "")),
-  quorum: BigInt(/quorum: (\d+)/.exec(cfg)[1]),
 };
+const cfgFounders = [...(/founders: \[([^\]]*)\]/.exec(cfg)?.[1] ?? "").matchAll(/0x[0-9a-fA-F]{40}/g)].map((m) => m[0].toLowerCase());
 
 let failed = 0;
 const check = (label, ok, detail = "") => {
@@ -51,9 +52,13 @@ const code = art.QsafeReports.toLowerCase();
 const input = (tx?.input ?? "").toLowerCase();
 check("creation bytecode equals this repository's QsafeReports", input.startsWith(code), `${(code.length - 2) / 2} bytes compiled`);
 if (input.startsWith(code)) {
-  const [bond, stake, quorum, founders] = decodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "address[]" }], `0x${input.slice(code.length)}`);
-  check("constructor parameters equal src/config/contracts.ts", bond === want.bond && stake === want.stake && quorum === want.quorum, `bond ${bond} stake ${stake} quorum ${quorum}`);
-  check("BOND / REVIEWER_STAKE / QUORUM read back", (await read("BOND")) === bond && (await read("REVIEWER_STAKE")) === stake && (await read("QUORUM")) === quorum);
+  const [bond, stake, founders] = decodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "address[]" }], `0x${input.slice(code.length)}`);
+  check("constructor parameters equal src/config/contracts.ts", bond === want.bond && stake === want.stake, `bond ${bond} stake ${stake} founders ${founders.length}`);
+  check("BOND / REVIEWER_STAKE read back", (await read("BOND")) === bond && (await read("REVIEWER_STAKE")) === stake);
+  const qs = [];
+  for (let n = 0n; n <= 8n; n++) qs.push(Number(await read("quorumOf", [n])));
+  check("quorumOf is a majority of active reviewers, at least 2", qs.join(",") === "2,2,2,2,3,3,4,4,5", qs.join(","));
+  if (cfgFounders.length) check("DEPLOYED.founders equals the constructor's founders", cfgFounders.join() === founders.map((f) => f.toLowerCase()).join(), `${cfgFounders.length} in config`);
   let named = 0;
   for (const f of founders) if (Number((await read("reviewers", [f]))[0]) !== 0) named++;
   check("every founder is registered as a reviewer", named === founders.length, `${named}/${founders.length}`);

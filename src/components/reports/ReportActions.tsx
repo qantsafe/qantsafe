@@ -27,6 +27,7 @@ const REASONS: [number, string][] = [
   [1024, "this wallet has already voted on this report"],
   [2048, "the 72-hour review wait has not passed"],
   [4096, "neither side has a quorum of reviewer votes yet"],
+  [8192, "this wallet was not an active reviewer when the report was filed, so it does not vote on it"],
 ];
 
 export const reasonWords = (bits: bigint) =>

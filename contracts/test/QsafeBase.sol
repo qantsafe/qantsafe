@@ -4,11 +4,11 @@ pragma solidity 0.8.30;
 import {Test} from "forge-std/Test.sol";
 import {QsafeReports} from "../src/QsafeReports.sol";
 
-/// Shared setup: the parameters chosen for the Robinhood Chain deploy (see internal notes), three founding reviewers.
+/// Shared setup: the parameters chosen for the Robinhood Chain deploy (see internal notes), three founding reviewers who
+/// have staked, so three active reviewers and a quorum of 2.
 abstract contract QsafeBase is Test {
     uint256 internal constant BOND = 0.005 ether;
     uint256 internal constant STAKE = 0.01 ether;
-    uint256 internal constant QUORUM = 2;
 
     QsafeReports internal q;
     address internal f1 = makeAddr("founder1");
@@ -26,7 +26,7 @@ abstract contract QsafeBase is Test {
         founders[0] = f1;
         founders[1] = f2;
         founders[2] = f3;
-        q = new QsafeReports(BOND, STAKE, QUORUM, founders);
+        q = new QsafeReports(BOND, STAKE, founders);
         for (uint256 i; i < 3; i++) {
             vm.deal(founders[i], 1 ether);
             vm.prank(founders[i]);

@@ -3,7 +3,7 @@ import { BRAND, CHAIN, hasGithub } from "@/config/brand";
 import { reportsSentence } from "@/config/contracts";
 
 /** Share image version: bump when src/app/opengraph-image.jpg changes. */
-export const OG_V = "1";
+export const OG_V = "3adfd603";
 export const OG_ALT = `${BRAND.name}: token approvals of any address on Robinhood Chain, each read live with an open risk score.`;
 
 export const HOME_TITLE = `${BRAND.name} | Token approvals on Robinhood Chain, with a risk score you can read`;

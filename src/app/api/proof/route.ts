@@ -1,6 +1,6 @@
 import { BRAND, CHAIN, TOKEN, hasGithub } from "@/config/brand";
 import { PERMIT2, MULTICALL3 } from "@/config/chainfacts";
-import { CONTRACTS, DEPLOYED, PARAMS, reportsLive, reviewerPowers } from "@/config/contracts";
+import { CONTRACTS, DEPLOYED, PARAMS, QUORUM_RULE, reportsLive, reviewerPowers } from "@/config/contracts";
 import { UNIVERSE_META, UNIVERSE_SPENDERS, UNIVERSE_TOKENS } from "@/config/universe.generated";
 import { allowPublic, tooMany } from "@/lib/guard";
 import { NOT_A_GUARANTEE, RISK_RULES, SCORE_EXCEPTIONS } from "@/lib/risk";
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
         multicall3: { address: MULTICALL3, hasCode: code.multicall3 ?? null },
         qsafeReports: reportsLive()
           ? { address: CONTRACTS.reports, deployBlock: CONTRACTS.deployBlock, deployTx: DEPLOYED.deployTx || null, hasCode: code.reports, state }
-          : { address: null, status: "not deployed yet", parameters: { ...PARAMS, bondWei: PARAMS.bondWei.toString(), stakeWei: PARAMS.stakeWei.toString() } },
+          : { address: null, status: "not deployed yet", parameters: { ...PARAMS, bondWei: PARAMS.bondWei.toString(), stakeWei: PARAMS.stakeWei.toString(), quorum: QUORUM_RULE } },
       },
       reviewerPowers: reviewerPowers(),
       riskRules: RISK_RULES,
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       lists: { builtAt: UNIVERSE_META, tokens: UNIVERSE_TOKENS.length, stockTokens: UNIVERSE_TOKENS.filter((t) => t.kind === "stock").length, pricedTokens: UNIVERSE_TOKENS.filter((t) => t.feed).length, spenders: UNIVERSE_SPENDERS.length },
       token: { symbol: BRAND.symbol, address: TOKEN.isLive ? BRAND.ca : null, status: TOKEN.isLive ? "launched" : "not launched" },
       source: hasGithub ? BRAND.github : null,
-      commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+      commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.NEXT_PUBLIC_COMMIT || null,
     },
     30,
   );

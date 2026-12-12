@@ -19,7 +19,7 @@ contract QsafeForkTest is Test {
             founders[i] = address(uint160(0xF000 + i));
             vm.deal(founders[i], 1 ether);
         }
-        QsafeReports q = new QsafeReports(0.005 ether, 0.01 ether, 2, founders);
+        QsafeReports q = new QsafeReports(0.005 ether, 0.01 ether, founders);
         for (uint256 i; i < 3; i++) {
             vm.prank(founders[i]);
             q.stake{value: 0.01 ether}();

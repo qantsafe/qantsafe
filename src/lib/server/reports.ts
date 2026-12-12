@@ -1,7 +1,7 @@
 import "server-only";
 import { decodeEventLog } from "viem";
 import { TOPIC_TRANSFER } from "@/config/chainfacts";
-import { CONTRACTS, reportsLive } from "@/config/contracts";
+import { CONTRACTS, quorumOf, reportsLive } from "@/config/contracts";
 import { REPORTS_ABI } from "@/lib/abi";
 import { rpc } from "@/lib/feeds/rpc";
 import { cacheGet, cacheSet } from "@/lib/server/cache";
@@ -26,6 +26,10 @@ export type Report = {
   rejectVotes: number;
   status: StatusName;
   evidenceTx: string;
+  /** Active reviewers counted when the report was filed (the contract's snapshot). */
+  activeAtFiling: number;
+  /** Votes one side needs: quorumOf(activeAtFiling), the same rule as QsafeReports.quorumFor. */
+  quorum: number;
   note: string | null;
   disputeNote: string | null;
   reportTx: string | null;
@@ -34,7 +38,7 @@ export type Report = {
 type RawReport = { spender: string; reporter: string; disputer: string; filedAt: bigint; disputedAt: bigint; closedAt: bigint; upholdVotes: number; rejectVotes: number; status: number; evidenceTx: string };
 const ZERO = "0x0000000000000000000000000000000000000000";
 
-const toReport = (id: number, r: RawReport): Report => ({
+const toReport = (id: number, r: RawReport, activeAtFiling = 0): Report => ({
   id,
   spender: r.spender.toLowerCase(),
   reporter: r.reporter.toLowerCase(),
@@ -46,6 +50,8 @@ const toReport = (id: number, r: RawReport): Report => ({
   rejectVotes: Number(r.rejectVotes),
   status: STATUS[r.status] ?? "None",
   evidenceTx: r.evidenceTx,
+  activeAtFiling,
+  quorum: quorumOf(activeAtFiling),
   note: null,
   disputeNote: null,
   reportTx: null,
@@ -56,7 +62,10 @@ export type ContractState = {
   address: string;
   bond: string;
   stake: string;
+  /** Quorum a report filed now would get (currentQuorum on the contract). */
   quorum: number;
+  /** Reviewers active right now (activeReviewerCount on the contract). */
+  activeCount: number;
   reportCount: number;
   memberCount: number;
   reviewers: { address: string; role: number; activeFrom: number; exitAt: number }[];
@@ -64,9 +73,9 @@ export type ContractState = {
 };
 
 export async function contractState(): Promise<ContractState> {
-  if (!reportsLive()) return { live: false, address: "", bond: "0", stake: "0", quorum: 0, reportCount: 0, memberCount: 0, reviewers: [], totals: { bonds: "0", stakes: "0", credit: "0", burned: "0" } };
+  if (!reportsLive()) return { live: false, address: "", bond: "0", stake: "0", quorum: 0, activeCount: 0, reportCount: 0, memberCount: 0, reviewers: [], totals: { bonds: "0", stakes: "0", credit: "0", burned: "0" } };
   const a = CONTRACTS.reports;
-  const fns = ["BOND", "REVIEWER_STAKE", "QUORUM", "reportCount", "memberCount", "reviewerCount", "totalBonds", "totalStakes", "totalCredit", "totalBurned"];
+  const fns = ["BOND", "REVIEWER_STAKE", "currentQuorum", "reportCount", "memberCount", "reviewerCount", "totalBonds", "totalStakes", "totalCredit", "totalBurned", "activeReviewerCount"];
   const r = await multicall(fns.map((fn) => ({ target: a, abi: REPORTS_ABI, fn })));
   const v = (i: number) => (r[i].ok ? (r[i].value as bigint) : 0n);
   const n = Number(v(5));
@@ -79,6 +88,7 @@ export async function contractState(): Promise<ContractState> {
     bond: v(0).toString(),
     stake: v(1).toString(),
     quorum: Number(v(2)),
+    activeCount: Number(v(10)),
     reportCount: Number(v(3)),
     memberCount: Number(v(4)),
     reviewers: list.map((x, i) => {
@@ -123,11 +133,12 @@ export async function listReports(limit = 100): Promise<Report[]> {
   const count = c.ok ? Number(c.value as bigint) : 0;
   // Report ids start at 0 (index in the contract's array); newest first.
   const ids = Array.from({ length: Math.min(count, limit) }, (_, i) => count - 1 - i);
-  const res = await multicall(ids.map((id) => ({ target: CONTRACTS.reports, abi: REPORTS_ABI, fn: "getReport", args: [BigInt(id)] })));
+  const res = await multicall(ids.flatMap((id) => [{ target: CONTRACTS.reports, abi: REPORTS_ABI, fn: "getReport", args: [BigInt(id)] }, { target: CONTRACTS.reports, abi: REPORTS_ABI, fn: "activeAtFiling", args: [BigInt(id)] }]));
   const n = await notes().catch(() => new Map());
   return ids.flatMap((id, i) => {
-    if (!res[i].ok) return [];
-    const r = toReport(id, res[i].value as RawReport);
+    const [g, a] = [res[2 * i], res[2 * i + 1]];
+    if (!g.ok) return [];
+    const r = toReport(id, g.value as RawReport, a.ok ? Number(a.value as bigint) : 0);
     const x = n.get(id);
     return [{ ...r, note: x?.note ?? null, disputeNote: x?.disputeNote ?? null, reportTx: x?.tx ?? null }];
   });
@@ -135,9 +146,12 @@ export async function listReports(limit = 100): Promise<Report[]> {
 
 export async function getReport(id: number): Promise<Report | null> {
   if (!reportsLive() || !Number.isInteger(id) || id < 0) return null;
-  const [r] = await multicall([{ target: CONTRACTS.reports, abi: REPORTS_ABI, fn: "getReport", args: [BigInt(id)] }]);
+  const [r, a] = await multicall([
+    { target: CONTRACTS.reports, abi: REPORTS_ABI, fn: "getReport", args: [BigInt(id)] },
+    { target: CONTRACTS.reports, abi: REPORTS_ABI, fn: "activeAtFiling", args: [BigInt(id)] },
+  ]);
   if (!r.ok) return null;
-  const rep = toReport(id, r.value as RawReport);
+  const rep = toReport(id, r.value as RawReport, a.ok ? Number(a.value as bigint) : 0);
   if (rep.status === "None") return null;
   const n = (await notes().catch(() => new Map())).get(id);
   return { ...rep, note: n?.note ?? null, disputeNote: n?.disputeNote ?? null, reportTx: n?.tx ?? null };

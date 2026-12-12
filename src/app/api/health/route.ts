@@ -24,5 +24,5 @@ export async function GET(request: Request) {
       // unreachable: reported as nulls
     }
   }
-  return ok({ ok: p.chainId === CHAIN.id, chainId: p.chainId, expectedChainId: CHAIN.id, latestBlock: p.block, reportsDeployed: reportsLive(), commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null, proof: "/api/proof" }, 10);
+  return ok({ ok: p.chainId === CHAIN.id, chainId: p.chainId, expectedChainId: CHAIN.id, latestBlock: p.block, reportsDeployed: reportsLive(), commit: process.env.VERCEL_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.NEXT_PUBLIC_COMMIT || null, proof: "/api/proof" }, 10);
 }

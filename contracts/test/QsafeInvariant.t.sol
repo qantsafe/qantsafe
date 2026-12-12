@@ -92,6 +92,10 @@ contract QsafeHandler is Test {
         } catch {}
     }
 
+    function sync() external {
+        q.sync();
+    }
+
     function warp(uint256 dt) external {
         vm.warp(block.timestamp + bound(dt, 0, 10 days));
     }
@@ -113,7 +117,7 @@ contract QsafeInvariantTest is Test {
         founders[0] = actors[0];
         founders[1] = actors[1];
         founders[2] = actors[2];
-        q = new QsafeReports(0.005 ether, 0.01 ether, 2, founders);
+        q = new QsafeReports(0.005 ether, 0.01 ether, founders);
         h = new QsafeHandler(q, actors);
         targetContract(address(h));
     }
@@ -139,6 +143,33 @@ contract QsafeInvariantTest is Test {
         for (uint160 s = 1; s <= 3; s++) {
             QsafeReports.SpenderSummary memory x = q.spenderSummary(address(s));
             assertEq(uint256(x.total), uint256(x.open) + x.upheld + x.rejected + x.expired);
+        }
+    }
+
+    /// The active count (with or without a pending sync) equals the actors the contract calls active, and never exceeds members.
+    function invariant_activeCountMatches() public view {
+        uint256 n;
+        for (uint256 i; i < actors.length; i++) if (q.isActiveReviewer(actors[i])) n++;
+        assertEq(q.activeReviewerCount(), n);
+        assertLe(n, q.memberCount());
+    }
+
+    /// A reviewer holds an activation number only while it is an active member.
+    function invariant_activeSeqOnlyForActiveMembers() public view {
+        for (uint256 i; i < actors.length; i++) {
+            if (q.activeSeq(actors[i]) != 0) assertTrue(q.isActiveReviewer(actors[i]));
+        }
+    }
+
+    /// No report was ever decided below its own snapshotted quorum or without more votes than the other side.
+    function invariant_decidedReportsMetTheirQuorum() public view {
+        uint256 n = q.reportCount();
+        for (uint256 i; i < n; i++) {
+            QsafeReports.Report memory r = q.getReport(i);
+            uint256 need = q.quorumFor(i);
+            if (r.status == QsafeReports.Status.Upheld) assertTrue(r.upholdVotes >= need && r.upholdVotes > r.rejectVotes);
+            if (r.status == QsafeReports.Status.Rejected) assertTrue(r.rejectVotes >= need && r.rejectVotes > r.upholdVotes);
+            assertGe(need, 2);
         }
     }
 

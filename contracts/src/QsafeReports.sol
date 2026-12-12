@@ -8,6 +8,25 @@ pragma solidity 0.8.30;
 ///         quorum of reviewers and active only after a waiting period) vote; a report resolves only with a quorum of votes on one
 ///         side after the review wait. A report that never reaches a quorum expires and both bonds go back.
 ///
+///         Quorum, stated exactly (no fixed number):
+///         - Every vote has a quorum of a majority of the active reviewers counted when that vote opens: floor(n / 2) + 1, and
+///           never less than 2. Three active reviewers need 2 votes, four need 3, five need 3.
+///         - A report's vote opens when the report is filed. An admission vote opens with the first voteAdmit for a candidate, a
+///           removal vote with the first voteRemove for a member. A membership vote stays open for MEMBERSHIP_VOTE_WINDOW; the
+///           next vote after that opens a new round from zero with a new count.
+///         - The count n and the set of reviewers who may vote (the electorate) are snapshotted at that moment. Admitting,
+///           activating, removing or losing reviewers afterwards changes neither the threshold nor the electorate of a vote that
+///           is already open: only reviewers who were active at the opening and are still active may vote on it.
+///         - A reviewer who joins or becomes active after the opening cannot vote on it. A reviewer who leaves or is removed after
+///           the opening cannot vote on it any more (nor on any other vote); a vote already cast stays counted, because it was
+///           valid when cast.
+///         - If fewer than 2 reviewers are active at the opening (for example a report filed before the founders staked), the
+///           quorum of 2 cannot be reached by that electorate: the report can only expire after RESOLVE_DEADLINE, and both bonds
+///           go back. A candidate in that position withdraws the application and applies again later.
+///         - Parties count in n but never vote: the reporter and the disputer of a report, and the member a removal vote is
+///           about. With two active reviewers a removal cannot pass (the target cannot vote); leaving is always possible.
+///         - A side resolves a report only with at least the quorum and more votes than the other side.
+///
 ///         Powers, stated exactly:
 ///         - There is no owner, no admin key, no pause and no upgrade path. Parameters are fixed at deploy.
 ///         - Reviewers can only vote on reports and on admitting or removing reviewers. They cannot move anyone's bond or stake;
@@ -37,6 +56,10 @@ contract QsafeReports {
     address public constant BURN = 0x000000000000000000000000000000000000dEaD;
     /// Longest note accepted with a report or dispute, in bytes.
     uint256 public constant MAX_NOTE = 280;
+    /// An admission or removal vote that has not passed this long after it opened starts again from zero at the next vote.
+    uint64 public constant MEMBERSHIP_VOTE_WINDOW = 30 days;
+    /// Smallest quorum of any vote, whatever the number of active reviewers.
+    uint256 public constant MIN_QUORUM = 2;
 
     // ---------------------------------------------------------------- immutables
 
@@ -44,8 +67,6 @@ contract QsafeReports {
     uint256 public immutable BOND;
     /// Stake a reviewer locks while registered, in wei.
     uint256 public immutable REVIEWER_STAKE;
-    /// Votes needed on one side to resolve a report, and to admit or remove a reviewer.
-    uint256 public immutable QUORUM;
 
     // ---------------------------------------------------------------- reports
 
@@ -105,10 +126,43 @@ contract QsafeReports {
 
     mapping(address => Reviewer) public reviewers;
     address[] private _reviewerList;
-    mapping(address => mapping(uint32 => mapping(address => bool))) private _admitVoted;
-    mapping(address => mapping(uint32 => mapping(address => bool))) private _removeVoted;
+    mapping(address => mapping(uint32 => mapping(address => bool))) private _admitVoted; // target => round => voter
+    mapping(address => mapping(uint32 => mapping(address => bool))) private _removeVoted; // target => round => voter
     /// Reviewers that are Member (whether or not active yet).
     uint256 public memberCount;
+
+    // ---------------------------------------------------------------- active count and snapshots
+
+    /// The threshold and electorate of one vote, fixed when it opens.
+    struct Snapshot {
+        uint64 seq; // activation sequence at the opening: reviewers with 0 < activeSeq <= seq may vote
+        uint32 active; // active reviewers at the opening (n)
+        uint64 openedAt; // membership votes: when this round opened
+        uint32 epoch; // membership votes: the target's epoch when this round opened
+        uint32 round; // membership votes: bumps on every opening; keys the per-voter flags
+    }
+
+    /// Order in which a reviewer was counted as active (1, 2, …). 0 = not counted (not a member, or not active yet).
+    mapping(address => uint256) public activeSeq;
+    /// Last activation sequence number handed out.
+    uint256 public activationSeq;
+    /// Reviewers counted as active (activeSeq != 0). Admitted members join this count lazily, see _sync().
+    uint256 private _activeCount;
+
+    /// Admitted members waiting for activeFrom, in admission order (activeFrom only grows along the queue).
+    struct Pending {
+        address who;
+        uint32 epoch;
+    }
+
+    Pending[] private _pending;
+    uint256 private _pendingHead;
+
+    mapping(uint256 => Snapshot) private _reportSnap;
+    /// Current admission vote round per candidate.
+    mapping(address => Snapshot) public admitPoll;
+    /// Current removal vote round per member.
+    mapping(address => Snapshot) public removePoll;
 
     // ---------------------------------------------------------------- money
 
@@ -157,6 +211,7 @@ contract QsafeReports {
     error DisputeWindowClosed();
     error SelfDispute();
     error NotActiveReviewer();
+    error NotInSnapshot();
     error PartyCannotVote();
     error AlreadyVoted();
     error TooEarly();
@@ -181,6 +236,7 @@ contract QsafeReports {
     uint256 public constant R_ALREADY_VOTED = 1024;
     uint256 public constant R_TOO_EARLY = 2048;
     uint256 public constant R_NO_QUORUM = 4096;
+    uint256 public constant R_NOT_IN_SNAPSHOT = 8192;
 
     modifier nonReentrant() {
         if (_lock != 1) revert Reentrancy();
@@ -189,11 +245,11 @@ contract QsafeReports {
         _lock = 1;
     }
 
-    constructor(uint256 bond, uint256 reviewerStake, uint256 quorum, address[] memory founders) {
-        if (bond == 0 || reviewerStake == 0 || quorum < 2 || quorum > type(uint16).max || founders.length < quorum) revert BadParams();
+    /// @param founders Founding reviewers (team wallets), at least MIN_QUORUM. Each still has to stake before it counts or votes.
+    constructor(uint256 bond, uint256 reviewerStake, address[] memory founders) {
+        if (bond == 0 || reviewerStake == 0 || founders.length < MIN_QUORUM) revert BadParams();
         BOND = bond;
         REVIEWER_STAKE = reviewerStake;
-        QUORUM = quorum;
         for (uint256 i; i < founders.length; i++) {
             address f = founders[i];
             if (f == address(0) || reviewers[f].role != Role.None) revert BadParams();
@@ -212,6 +268,8 @@ contract QsafeReports {
         if (evidenceTx == bytes32(0)) revert ZeroEvidence();
         if (bytes(note).length > MAX_NOTE) revert NoteTooLong();
         id = _reports.length;
+        _sync();
+        _reportSnap[id] = Snapshot({seq: uint64(activationSeq), active: uint32(_activeCount), openedAt: uint64(block.timestamp), epoch: 0, round: 0});
         _reports.push(
             Report({
                 spender: spender,
@@ -249,11 +307,13 @@ contract QsafeReports {
         emit Disputed(id, msg.sender, note);
     }
 
-    /// @notice An active reviewer votes once on an open report. Reporter and disputer cannot vote on their own report.
+    /// @notice An active reviewer votes once on an open report. Only reviewers active when the report was filed (and still active)
+    ///         vote. Reporter and disputer cannot vote on their own report.
     function vote(uint256 id, bool uphold) external {
         Report storage r = _get(id);
         if (r.status != Status.Open) revert NotOpen();
         if (!isActiveReviewer(msg.sender)) revert NotActiveReviewer();
+        if (!_inSnapshot(msg.sender, _reportSnap[id].seq)) revert NotInSnapshot();
         if (msg.sender == r.reporter || msg.sender == r.disputer) revert PartyCannotVote();
         if (hasVoted[id][msg.sender]) revert AlreadyVoted();
         hasVoted[id][msg.sender] = true;
@@ -262,12 +322,13 @@ contract QsafeReports {
         emit Voted(id, msg.sender, uphold);
     }
 
-    /// @notice Anyone closes a report once REVIEW_WAIT has passed and one side has a quorum and more votes than the other.
+    /// @notice Anyone closes a report once REVIEW_WAIT has passed and one side has the report's quorum (quorumFor) and more votes
+    ///         than the other.
     function resolve(uint256 id) external nonReentrant {
         Report storage r = _get(id);
         if (r.status != Status.Open) revert NotOpen();
         if (block.timestamp < uint256(r.filedAt) + REVIEW_WAIT) revert TooEarly();
-        Status outcome = _outcome(r);
+        Status outcome = _outcome(id, r);
         if (outcome == Status.Open) revert NoQuorum();
 
         r.status = outcome;
@@ -325,6 +386,8 @@ contract QsafeReports {
             v.activeFrom = uint64(block.timestamp);
             v.epoch++;
             memberCount++;
+            _sync();
+            _activate(msg.sender);
             emit ReviewerStaked(msg.sender, Role.Member, v.activeFrom);
         } else if (v.role == Role.None || v.role == Role.Gone) {
             if (v.role == Role.None) _reviewerList.push(msg.sender);
@@ -352,36 +415,58 @@ contract QsafeReports {
         _credit(msg.sender, REVIEWER_STAKE, type(uint256).max);
     }
 
-    /// @notice An active reviewer votes to admit a candidate. At QUORUM votes the candidate becomes a member, active after ACTIVATION_DELAY.
+    /// @notice An active reviewer votes to admit a candidate. The first vote (or the first after MEMBERSHIP_VOTE_WINDOW) opens a
+    ///         round and snapshots the active count; at that round's quorum the candidate becomes a member, active after
+    ///         ACTIVATION_DELAY.
     function voteAdmit(address candidate) external {
         if (!isActiveReviewer(msg.sender)) revert NotActiveReviewer();
         Reviewer storage v = reviewers[candidate];
         if (v.role != Role.Candidate) revert WrongRole();
-        if (_admitVoted[candidate][v.epoch][msg.sender]) revert AlreadyVoted();
-        _admitVoted[candidate][v.epoch][msg.sender] = true;
+        Snapshot storage p = admitPoll[candidate];
+        if (_pollStale(p, v.epoch)) {
+            _openPoll(p, v.epoch);
+            v.admitVotes = 0;
+        }
+        if (!_inSnapshot(msg.sender, p.seq)) revert NotInSnapshot();
+        if (_admitVoted[candidate][p.round][msg.sender]) revert AlreadyVoted();
+        _admitVoted[candidate][p.round][msg.sender] = true;
         v.admitVotes++;
         emit AdmitVote(candidate, msg.sender, v.admitVotes);
-        if (v.admitVotes >= QUORUM) {
+        if (v.admitVotes >= quorumOf(p.active)) {
             v.role = Role.Member;
             v.activeFrom = uint64(block.timestamp) + ACTIVATION_DELAY;
             v.epoch++;
             v.removeVotes = 0;
             memberCount++;
+            _pending.push(Pending({who: candidate, epoch: v.epoch}));
             emit ReviewerAdmitted(candidate, v.activeFrom);
         }
     }
 
-    /// @notice An active reviewer votes to remove a member (not themselves). At QUORUM votes the member starts leaving.
+    /// @notice An active reviewer votes to remove a member (never themselves). Rounds open and snapshot like admission votes; the
+    ///         member counts in n but cannot vote. At the round's quorum the member starts leaving.
     function voteRemove(address member) external {
         if (!isActiveReviewer(msg.sender)) revert NotActiveReviewer();
         if (member == msg.sender) revert PartyCannotVote();
         Reviewer storage v = reviewers[member];
         if (v.role != Role.Member) revert WrongRole();
-        if (_removeVoted[member][v.epoch][msg.sender]) revert AlreadyVoted();
-        _removeVoted[member][v.epoch][msg.sender] = true;
+        Snapshot storage p = removePoll[member];
+        if (_pollStale(p, v.epoch)) {
+            _openPoll(p, v.epoch);
+            v.removeVotes = 0;
+        }
+        if (!_inSnapshot(msg.sender, p.seq)) revert NotInSnapshot();
+        if (_removeVoted[member][p.round][msg.sender]) revert AlreadyVoted();
+        _removeVoted[member][p.round][msg.sender] = true;
         v.removeVotes++;
         emit RemoveVote(member, msg.sender, v.removeVotes);
-        if (v.removeVotes >= QUORUM) _startLeaving(member, v, true);
+        if (v.removeVotes >= quorumOf(p.active)) _startLeaving(member, v, true);
+    }
+
+    /// @notice Counts admitted members whose activation time has passed. Anyone may call it; every vote opening calls it first,
+    ///         so a snapshot never misses a reviewer who is already active.
+    function sync() external {
+        _sync();
     }
 
     /// @notice A member stops reviewing. The stake is credited after EXIT_DELAY via finishExit.
@@ -423,6 +508,59 @@ contract QsafeReports {
         return v.role == Role.Member && v.activeFrom <= block.timestamp;
     }
 
+    /// @notice Majority of `active` reviewers: floor(active / 2) + 1, never less than MIN_QUORUM.
+    function quorumOf(uint256 active) public pure returns (uint256) {
+        uint256 m = active / 2 + 1;
+        return m < MIN_QUORUM ? MIN_QUORUM : m;
+    }
+
+    /// @notice Reviewers active right now (members whose activation time has passed), counted or not yet synced.
+    function activeReviewerCount() public view returns (uint256 n) {
+        n = _activeCount;
+        for (uint256 h = _pendingHead; h < _pending.length; h++) {
+            Pending storage p = _pending[h];
+            Reviewer storage v = reviewers[p.who];
+            if (v.role != Role.Member || v.epoch != p.epoch) continue;
+            if (v.activeFrom > block.timestamp) break;
+            n++;
+        }
+    }
+
+    /// @notice Quorum a report filed now would get.
+    function currentQuorum() external view returns (uint256) {
+        return quorumOf(activeReviewerCount());
+    }
+
+    /// @notice Active reviewers counted when report `id` was filed (its n).
+    function activeAtFiling(uint256 id) external view returns (uint256) {
+        _get(id);
+        return _reportSnap[id].active;
+    }
+
+    /// @notice Votes one side needs to resolve report `id`: the majority of activeAtFiling(id), at least MIN_QUORUM.
+    function quorumFor(uint256 id) public view returns (uint256) {
+        _get(id);
+        return quorumOf(_reportSnap[id].active);
+    }
+
+    /// @notice True if `who` may vote on report `id` now: active now, and active when the report was filed.
+    function canVoteOn(address who, uint256 id) external view returns (bool) {
+        _get(id);
+        return isActiveReviewer(who) && _inSnapshot(who, _reportSnap[id].seq);
+    }
+
+    /// @notice Admission votes the candidate needs in the round that the next vote counts in (the open one, or a new one).
+    function admitQuorum(address candidate) external view returns (uint256) {
+        Snapshot storage p = admitPoll[candidate];
+        return _pollStale(p, reviewers[candidate].epoch) ? quorumOf(activeReviewerCount()) : quorumOf(p.active);
+    }
+
+    /// @notice Removal votes needed against `member` in the round that the next vote counts in (the open one, or a new one).
+    function removeQuorum(address member) external view returns (uint256) {
+        Snapshot storage p = removePoll[member];
+        return _pollStale(p, reviewers[member].epoch) ? quorumOf(activeReviewerCount()) : quorumOf(p.active);
+    }
+
     function reportCount() external view returns (uint256) {
         return _reports.length;
     }
@@ -455,7 +593,7 @@ contract QsafeReports {
 
     /// @notice What resolve() would decide now: Open means "no quorum yet".
     function outcomeOf(uint256 id) external view returns (Status) {
-        return _outcome(_get(id));
+        return _outcome(id, _get(id));
     }
 
     /// @notice Why report() with this value and these arguments would fail (0 = it would go through).
@@ -482,6 +620,7 @@ contract QsafeReports {
         Report storage r = _reports[id];
         if (r.status != Status.Open) reasons |= R_NOT_OPEN;
         if (!isActiveReviewer(from)) reasons |= R_NOT_REVIEWER;
+        else if (!_inSnapshot(from, _reportSnap[id].seq)) reasons |= R_NOT_IN_SNAPSHOT;
         if (from == r.reporter || from == r.disputer) reasons |= R_PARTY;
         if (hasVoted[id][from]) reasons |= R_ALREADY_VOTED;
     }
@@ -492,7 +631,7 @@ contract QsafeReports {
         Report storage r = _reports[id];
         if (r.status != Status.Open) return R_NOT_OPEN;
         if (block.timestamp < uint256(r.filedAt) + REVIEW_WAIT) reasons |= R_TOO_EARLY;
-        if (_outcome(r) == Status.Open) reasons |= R_NO_QUORUM;
+        if (_outcome(id, r) == Status.Open) reasons |= R_NO_QUORUM;
     }
 
     // ================================================================ internal
@@ -502,10 +641,54 @@ contract QsafeReports {
         return _reports[id];
     }
 
-    function _outcome(Report storage r) private view returns (Status) {
-        if (r.upholdVotes >= QUORUM && r.upholdVotes > r.rejectVotes) return Status.Upheld;
-        if (r.rejectVotes >= QUORUM && r.rejectVotes > r.upholdVotes) return Status.Rejected;
+    function _outcome(uint256 id, Report storage r) private view returns (Status) {
+        uint256 q = quorumOf(_reportSnap[id].active);
+        if (r.upholdVotes >= q && r.upholdVotes > r.rejectVotes) return Status.Upheld;
+        if (r.rejectVotes >= q && r.rejectVotes > r.upholdVotes) return Status.Rejected;
         return Status.Open;
+    }
+
+    /// A reviewer counted active with a sequence number at or below the snapshot's was active when the vote opened, and has
+    /// stayed a member since (leaving clears the number; coming back gives a higher one).
+    function _inSnapshot(address who, uint64 seq) private view returns (bool) {
+        uint256 s = activeSeq[who];
+        return s != 0 && s <= seq;
+    }
+
+    function _pollStale(Snapshot storage p, uint32 epoch) private view returns (bool) {
+        return p.round == 0 || p.epoch != epoch || block.timestamp >= uint256(p.openedAt) + MEMBERSHIP_VOTE_WINDOW;
+    }
+
+    function _openPoll(Snapshot storage p, uint32 epoch) private {
+        _sync();
+        p.seq = uint64(activationSeq);
+        p.active = uint32(_activeCount);
+        p.openedAt = uint64(block.timestamp);
+        p.epoch = epoch;
+        p.round++;
+    }
+
+    function _activate(address who) private {
+        _activeCount++;
+        activeSeq[who] = ++activationSeq;
+    }
+
+    /// Counts every queued member whose activeFrom has passed. Entries of members that left before activation are skipped.
+    /// The queue is in admission order and activeFrom = admission time + ACTIVATION_DELAY, so the first entry still in the
+    /// future ends the walk. Each entry is visited once over the contract's life.
+    function _sync() private {
+        uint256 h = _pendingHead;
+        uint256 len = _pending.length;
+        while (h < len) {
+            Pending storage p = _pending[h];
+            Reviewer storage v = reviewers[p.who];
+            if (v.role == Role.Member && v.epoch == p.epoch) {
+                if (v.activeFrom > block.timestamp) break;
+                _activate(p.who);
+            }
+            h++;
+        }
+        _pendingHead = h;
     }
 
     function _startLeaving(address who, Reviewer storage v, bool removed) private {
@@ -513,6 +696,10 @@ contract QsafeReports {
         v.exitAt = uint64(block.timestamp) + EXIT_DELAY;
         v.epoch++;
         memberCount--;
+        if (activeSeq[who] != 0) {
+            activeSeq[who] = 0;
+            _activeCount--;
+        }
         emit ReviewerLeaving(who, v.exitAt, removed);
     }
 

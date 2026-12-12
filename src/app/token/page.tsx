@@ -1,5 +1,6 @@
 import { BRAND, LAUNCHPAD, TOKEN, buyUrl } from "@/config/brand";
 import { CaPill } from "@/components/site/CaPill";
+import { MARK_V } from "@/components/site/Mark";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({ path: "/token", title: `${BRAND.symbol} | QantSafe`, description: `${BRAND.symbol}, the QantSafe token. QantSafe works without it: checking and revoking need only gas.` });
@@ -8,6 +9,9 @@ export default function TokenPage() {
   return (
     <div className="qs-wrap grid max-w-[900px] gap-8 pb-10 pt-12">
       <div className="grid gap-3">
+        {/* The owner's mark in its own colour (plain img: small icons stay blank through next/image). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/brand/qantsafe-mark-square.webp?v=${MARK_V}`} alt={`${BRAND.symbol} mark`} width={64} height={64} className="qs-rise h-16 w-16" />
         <p className="qs-eyebrow qs-rise">Token</p>
         <h1 className="qs-h2 qs-rise">
           {BRAND.symbol}, the {BRAND.name} token

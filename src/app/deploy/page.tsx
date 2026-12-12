@@ -24,7 +24,7 @@ export default async function DeployPage() {
         Owner tool on localhost only. Creation code {(code.length - 2) / 2} bytes, sha256 <span className="qs-mono [overflow-wrap:anywhere]">{sha}</span> (the same file scripts/verify-deployment.mjs compares).
       </p>
       {reportsLive() ? <p className="qs-alert">Already configured: {CONTRACTS.reports}. Deploying again makes a second, separate contract.</p> : null}
-      <DeployPanel bytecode={code} bond={PARAMS.bondWei.toString()} stake={PARAMS.stakeWei.toString()} quorum={PARAMS.quorum} />
+      <DeployPanel bytecode={code} bond={PARAMS.bondWei.toString()} stake={PARAMS.stakeWei.toString()} />
     </div>
   );
 }

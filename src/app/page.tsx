@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BRAND, CHAIN } from "@/config/brand";
-import { PARAMS, reportsLive } from "@/config/contracts";
+import { MIN_QUORUM, PARAMS, reportsLive } from "@/config/contracts";
 import { UNIVERSE_SPENDERS, UNIVERSE_TOKENS } from "@/config/universe.generated";
 import { CheckForm } from "@/components/check/CheckForm";
 import { Showcase } from "@/components/site/Showcase";
@@ -31,7 +31,7 @@ export default function Home() {
             {BRAND.slogan}
           </h1>
           <p className="qs-lead qs-rise max-w-[640px]" style={{ ["--d" as string]: "120ms" }}>
-            Paste any address. {BRAND.name} reads every approval it gave, what each spender can reach at today&apos;s Chainlink price, and when it was set. {BRAND.tagline}
+            Paste any address. {BRAND.name} reads the approvals it gave, what each spender can reach at today&apos;s Chainlink price, and when it was set. {BRAND.tagline}
           </p>
           <div className="qs-rise w-full max-w-[640px]" style={{ ["--d" as string]: "180ms" }}>
             <CheckForm />
@@ -71,7 +71,7 @@ export default function Home() {
           <p className="qs-eyebrow">Reports</p>
           <h2 className="qs-h3 text-[28px]">Claims about spenders cost a bond</h2>
           <p className="qs-body">
-            On the QsafeReports contract a report carries a {Number(PARAMS.bondWei) / 1e18} ETH bond and a transaction as evidence. Anyone can dispute it with the same bond, and any {PARAMS.quorum} staked reviewers decide. The founding reviewers are team wallets, so until outside reviewers are admitted every decision is the team's; stakes are never slashed. {reportsLive() ? "" : "The contract is not deployed yet."}
+            On the QsafeReports contract a report carries a {Number(PARAMS.bondWei) / 1e18} ETH bond and a transaction as evidence. Anyone can dispute it with the same bond, and a majority of the staked reviewers active when it was filed decides (at least {MIN_QUORUM} votes). The founding reviewers are team wallets, so until outside reviewers are admitted every decision is the team's; stakes are never slashed. {reportsLive() ? "" : "The contract is not deployed yet."}
           </p>
           <Link href="/reports" className="qs-btn qs-btn-ghost justify-self-start">
             Read the rules

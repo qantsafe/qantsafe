@@ -7,6 +7,7 @@ const ALL_ERRORS = [...REPORTS_ABI].filter((x) => x.type === "error");
 
 /** Plain words for each refusal of QsafeReports. */
 export const ERROR_WORDS: Record<string, string> = {
+  BadParams: "Deploy refused: bond and stake must be above zero, and at least two distinct, non-empty founder addresses are needed.",
   WrongValue: "The amount sent must be exactly the bond (or the reviewer stake) fixed in the contract.",
   ZeroSpender: "A report needs a spender address.",
   ZeroEvidence: "A report needs the hash of the transaction you present as evidence.",
@@ -17,6 +18,7 @@ export const ERROR_WORDS: Record<string, string> = {
   DisputeWindowClosed: "The 72-hour dispute window for this report has passed.",
   SelfDispute: "The reporter cannot dispute their own report.",
   NotActiveReviewer: "Only an active reviewer can do this.",
+  NotInSnapshot: "Only reviewers who were active when this vote opened can vote in it.",
   PartyCannotVote: "The reporter or disputer of a report cannot vote on it, and a reviewer cannot vote on their own removal.",
   AlreadyVoted: "This wallet has already voted on this.",
   TooEarly: "The waiting period has not passed yet.",

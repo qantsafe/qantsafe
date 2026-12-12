@@ -1,5 +1,5 @@
-/* The brand mark from public/brand/mark.webp drawn as a CSS mask, so it takes the text colour (owner's file or placeholder). */
-export const MARK_V = "1";
+/* The brand mark from public/brand/mark.webp drawn as a CSS mask, so it takes the text colour (the owner's mark, applied by scripts/apply-owner-assets.mjs). */
+export const MARK_V = "643b3938";
 
 export function Mark({ size = 22, className = "" }: { size?: number; className?: string }) {
   const url = `url(/brand/mark.webp?v=${MARK_V})`;

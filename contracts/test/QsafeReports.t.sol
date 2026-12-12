@@ -51,25 +51,31 @@ contract QsafeReportsTest is QsafeBase {
         address[] memory one = new address[](1);
         one[0] = f1;
         vm.expectRevert(QsafeReports.BadParams.selector);
-        new QsafeReports(BOND, STAKE, 2, one);
+        new QsafeReports(BOND, STAKE, one);
         address[] memory dup = new address[](2);
         dup[0] = f1;
         dup[1] = f1;
         vm.expectRevert(QsafeReports.BadParams.selector);
-        new QsafeReports(BOND, STAKE, 2, dup);
+        new QsafeReports(BOND, STAKE, dup);
         address[] memory two = new address[](2);
         two[0] = f1;
         two[1] = f2;
         vm.expectRevert(QsafeReports.BadParams.selector);
-        new QsafeReports(0, STAKE, 2, two);
+        new QsafeReports(0, STAKE, two);
         vm.expectRevert(QsafeReports.BadParams.selector);
-        new QsafeReports(BOND, STAKE, 1, two);
+        new QsafeReports(BOND, 0, two);
+        address[] memory zero = new address[](2);
+        zero[0] = f1;
+        vm.expectRevert(QsafeReports.BadParams.selector);
+        new QsafeReports(BOND, STAKE, zero);
     }
 
     function test_paramsAndFounders() public view {
         assertEq(q.BOND(), BOND);
         assertEq(q.REVIEWER_STAKE(), STAKE);
-        assertEq(q.QUORUM(), QUORUM);
+        assertEq(q.MIN_QUORUM(), 2);
+        assertEq(q.activeReviewerCount(), 3);
+        assertEq(q.currentQuorum(), 2);
         assertEq(q.reviewerCount(), 3);
         assertEq(q.memberCount(), 3);
         assertTrue(q.isActiveReviewer(f1));
@@ -372,7 +378,7 @@ contract QsafeReportsTest is QsafeBase {
         address[] memory founders = new address[](2);
         founders[0] = f1;
         founders[1] = f2;
-        QsafeReports q2 = new QsafeReports(BOND, STAKE, 2, founders);
+        QsafeReports q2 = new QsafeReports(BOND, STAKE, founders);
         vm.prank(reporter);
         uint256 id = q2.report{value: BOND}(spender, EVIDENCE, "");
         vm.prank(f1);

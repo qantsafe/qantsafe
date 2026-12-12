@@ -6,11 +6,11 @@
 const CA: string = "TBA";
 
 /**
- * True once the domain points at this deployment. While false, the production *.vercel.app host is served as is (kept
- * out of search with noindex) instead of redirecting to a domain that does not serve the site.
- * 10 Dec 2026: qantsafe.xyz bought by the owner, DNS not answering yet, so false.
+ * True once the domain serves this site. While false, pages carry noindex and a production *.vercel.app host is served as is
+ * instead of redirecting to a domain that does not serve the site.
+ * 12 Dec 2026: qantsafe.xyz and www serve the site (self-hosted on Coolify behind Cloudflare, /api/health ok), so true.
  */
-export const DOMAIN_LIVE = false;
+export const DOMAIN_LIVE = true;
 
 export const isAddress = (v: string): v is `0x${string}` => /^0x[0-9a-fA-F]{40}$/.test(v);
 
@@ -21,8 +21,8 @@ const SLUG = "qantsafe";
 /** Shown upper case everywhere. The only place the ticker is written. */
 const TICKER = "QSAFE";
 const DOMAIN = "qantsafe.xyz";
-/** X account of the project. Empty until the owner names one: hides X links, twitter:site and sameAs. */
-const X_HANDLE: string = "";
+/** X account of the project (x.com/qantsafe, owner 12 Dec 2026). Empty hides X links, twitter:site and sameAs. */
+const X_HANDLE: string = "qantsafe";
 
 export const BRAND = {
   name: NAME,
@@ -42,12 +42,12 @@ export const BRAND = {
   x: X_HANDLE ? `https://x.com/${X_HANDLE}` : "",
   hasX: X_HANDLE.length > 0,
   xHandle: X_HANDLE ? `@${X_HANDLE}` : "",
-  // Public source repository: none yet (hidden until the owner creates it).
-  github: "https://github.com/",
+  /** Public source repository (owner 12 Dec 2026). Empty hides the footer link, sameAs, llms.txt and /api/proof source. */
+  github: "https://github.com/qantsafe/qantsafe" as string,
   ca: CA,
 } as const;
 
-/** True once BRAND.github points at an actual repository, not the bare host. */
+/** True once BRAND.github points at an actual repository (owner/name), not empty or the bare host. */
 export const hasGithub = /^https:\/\/github\.com\/[^/]+\/[^/]+/.test(BRAND.github);
 
 // Public endpoints are the default. An operator can point the site at a private RPC with ROBINHOOD_RPC_URL
