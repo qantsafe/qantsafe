@@ -6,7 +6,7 @@ The token approvals you gave on Robinhood Chain, with a risk score you can read.
 
 ## Read this before anything else
 
-This repository is the working code behind https://qantsafe.xyz (X: https://x.com/qantsafe).
+This repository is the working code behind https://qantsafe.xyz (X: https://x.com/qantsafexyz).
 
 - **What runs today.** Checking any address needs no wallet: a quick pass over listed tokens and spenders, a log scan of Permit2 and of the tokens the address holds or approved, live rows with value, age and score, a revoke preview (the chain estimates the exact calls from the checked address), and revoking from the owner's wallet (EIP-5792 batch when the wallet supports it, otherwise one confirmation per call; Permit2 `lockdown` for many pairs at once).
 - **Live data.** Every number comes from Robinhood Chain when a check runs: allowances, balances and contract code from the chain RPC, prices from Chainlink feeds on the chain, published source from Sourcify (and Blockscout when a key is configured). Nothing is typed in by hand.

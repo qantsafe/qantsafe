@@ -21,8 +21,8 @@ const SLUG = "qantsafe";
 /** Shown upper case everywhere. The only place the ticker is written. */
 const TICKER = "QSAFE";
 const DOMAIN = "qantsafe.xyz";
-/** X account of the project (x.com/qantsafe, owner 12 Dec 2026). Empty hides X links, twitter:site and sameAs. */
-const X_HANDLE: string = "qantsafe";
+/** X account of the project (x.com/qantsafexyz, owner decision 13 Dec 2026; the empty @qantsafe account is not linked). Empty hides X links, twitter:site and sameAs. */
+const X_HANDLE: string = "qantsafexyz";
 
 export const BRAND = {
   name: NAME,
