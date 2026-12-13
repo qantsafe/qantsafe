@@ -2,8 +2,11 @@
 // To publish the real token contract address, replace the value of CA below. The header pill, the footer, the token page
 // and every explorer link derive from it. Anything that is not a 0x + 40 hex address is treated as "not launched yet".
 
-/** Contract address of $QSAFE on Robinhood Chain. "TBA" until the token exists: anything that is not 0x + 40 hex reads as not launched. */
-const CA: string = "TBA";
+/**
+ * Contract address of $QANTSAFE on Robinhood Chain (owner, 13 Dec 2026; on chain: name "QANTSAFE", symbol "QANTSAFE", 18 decimals,
+ * 1,000,000,000 supply). Anything that is not 0x + 40 hex reads as not launched.
+ */
+const CA: string = "0xb5aa5c972a1a9a832ad467bbf42b2c9e146c6c09";
 
 /**
  * True once the domain serves this site. While false, pages carry noindex and a production *.vercel.app host is served as is
@@ -18,8 +21,8 @@ const NAME = "QantSafe";
 /** Short name for the nav and tight spaces. */
 const SHORT = "QantSafe";
 const SLUG = "qantsafe";
-/** Shown upper case everywhere. The only place the ticker is written. */
-const TICKER = "QSAFE";
+/** Shown upper case everywhere. The only place the ticker is written. Matches the token's on-chain symbol (13 Dec 2026). */
+const TICKER = "QANTSAFE";
 const DOMAIN = "qantsafe.xyz";
 /** X account of the project (x.com/qantsafexyz, owner decision 13 Dec 2026; the empty @qantsafe account is not linked). Empty hides X links, twitter:site and sameAs. */
 const X_HANDLE: string = "qantsafexyz";
@@ -117,8 +120,8 @@ export function chartUrl(address: string): string | null {
 }
 
 /**
- * Where $QSAFE launches: TBA in public copy (statements say "launchpad TBA"). Internal note: Pons on Robinhood Chain is the
- * likely launchpad, as for the owner's other launches. Before the CA is real, the buy button opens the launchpad home and says "At launch".
+ * Where $QANTSAFE trades: Pons on Robinhood Chain, as for the owner's other launches. While the CA is not an address, the buy
+ * button opens the launchpad home and says "At launch"; with the CA set it opens the token's Pons page.
  * QantSafe never needs the token: checking and revoking are free (only gas).
  */
 export const LAUNCHPAD = {

@@ -7,7 +7,7 @@ import { UNIVERSE_TOKENS } from "@/config/universe.generated";
  * Rules for the JSON-RPC relay, kept apart from the route so they can be tested. Every request is priced in units; each network
  * has a budget and the whole site has a ceiling. Only the request shapes the site itself issues pass:
  *   - eth_call to the contracts the site reads (QsafeReports, Permit2, the Chainlink feeds, vetted tokens: proven stock tokens
- *     and tokens with a feed, $QSAFE once it exists), or to ANY address when the call is one of a few plain read selectors (see
+ *     and tokens with a feed, the $QANTSAFE token once BRAND.ca is an address), or to ANY address when the call is one of a few plain read selectors (see
  *     below). Multicall3 is never a known target: aggregate calls would wrap arbitrary inner calls past these rules and the
  *     foreign gas cap (the server uses Multicall3 directly, not through this relay);
  *   - eth_estimateGas for those contracts, a plain ETH transfer, or an ERC-20 transfer/approve on any token (capped gas). The

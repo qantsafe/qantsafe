@@ -12,7 +12,7 @@ This repository is the working code behind https://qantsafe.xyz (X: https://x.co
 - **Live data.** Every number comes from Robinhood Chain when a check runs: allowances, balances and contract code from the chain RPC, prices from Chainlink feeds on the chain, published source from Sourcify (and Blockscout when a key is configured). Nothing is typed in by hand.
 - **The contract is deployed; the reviewers have not staked yet.** `QsafeReports` (bonded reports, bonded disputes, a staked reviewer quorum) is live at `0x2eb3de843303acc06f554e889aecbb8c9e527e0f` on Robinhood Chain, with verified source. The three founding reviewers named in its constructor are team wallets, and on 2026-12-12 none of them had staked: with fewer than two active reviewers a report filed then can only expire after 30 days (both bonds returned). `/reports` and `/api/proof` read the stake state from the contract. No report, dispute or vote has been sent yet. There is no fixed quorum: every vote (on a report, an admission or a removal) needs a majority of the reviewers active when it opens, floor(n / 2) + 1 and never fewer than 2, and that count and the set of reviewers allowed to vote are fixed when the vote opens. With the three founders staked the quorum is 2, so until outside reviewers are admitted (by that same majority) every decision is the team's; the quorum grows as outside reviewers become active (3 of 4, 3 of 5), and while team wallets are a majority of the active reviewers the team still decides alone. Stakes are never slashed; a stake is returned 7 days after leaving, also after a removal. The site states this wherever reviewers appear.
 - **Planned, not built.** A spender reach view, alerts for an address, NFT approvals and a browser extension. They are listed on `/roadmap` as planned.
-- **What nothing here claims.** A low score or a green result is not a security guarantee: a low score means none of the published rules matched, not that the approval cannot be misused. Token names and symbols outside the proven list are read from each token's own contract and shown as data, not checked. A report is a claim by its reporter until reviewers decide. QantSafe checks today's risk, token approvals, and makes no post-quantum claim. `$QSAFE` has no promised value.
+- **What nothing here claims.** A low score or a green result is not a security guarantee: a low score means none of the published rules matched, not that the approval cannot be misused. Token names and symbols outside the proven list are read from each token's own contract and shown as data, not checked. A report is a claim by its reporter until reviewers decide. QantSafe checks today's risk, token approvals, and makes no post-quantum claim. `$QANTSAFE` has no promised value.
 
 ## Layout
 
@@ -106,7 +106,7 @@ The site offers to add it when you connect.
 
 ## Token
 
-$QSAFE is the QantSafe token on Robinhood Chain. Contract address: announced on https://qantsafe.xyz/token at launch. It has no promised value. Token features (holders choosing which tokens join the quick-pass list, holder alerts) are a Concept, not built.
+$QANTSAFE is the QantSafe token on Robinhood Chain. Contract address: `0xb5aa5c972a1a9a832ad467bbf42b2c9e146c6c09` (symbol QANTSAFE, 18 decimals, 1,000,000,000 supply), the only address; it is also shown on https://qantsafe.xyz/token. QantSafe works without it: checking and revoking need only gas. It has no promised value. Token features (holders choosing which tokens join the quick-pass list, holder alerts) are a Concept, not built.
 
 ## Deploy your own
 

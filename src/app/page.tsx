@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BRAND, CHAIN } from "@/config/brand";
+import { BRAND, CHAIN, TOKEN } from "@/config/brand";
 import { MIN_QUORUM, PARAMS, reportsLive } from "@/config/contracts";
 import { UNIVERSE_SPENDERS, UNIVERSE_TOKENS } from "@/config/universe.generated";
 import { CheckForm } from "@/components/check/CheckForm";
@@ -16,7 +16,7 @@ const FAQ = [
   { q: "Where do the numbers come from?", a: `Allowances, balances and spender code are read from ${CHAIN.name} when you open a check; prices come from Chainlink feeds on ${CHAIN.name}. Nothing is typed in by hand.` },
   { q: "Does a low score mean an approval is fine?", a: `No. A score only adds up the published rules. A spender with a low score can still be misused or changed later; revoke what you do not use. ${NOT_A_GUARANTEE}` },
   { q: "What does a revoke cost?", a: "Only gas, paid from your wallet. The check page can preview it: the chain estimates the exact calls from the checked address before anything is signed." },
-  { q: `Do I need ${BRAND.symbol}?`, a: `No. Checking, previewing and revoking never need the token. ${BRAND.symbol} has not launched.` },
+  { q: `Do I need ${BRAND.symbol}?`, a: `No. Checking, previewing and revoking never need the token. ${TOKEN.isLive ? `${BRAND.symbol} is live; the only address is the one on the token page and in the footer.` : `${BRAND.symbol} has not launched.`}` },
 ];
 
 export default function Home() {

@@ -1,4 +1,4 @@
-import { BRAND, LAUNCHPAD, TOKEN, buyUrl } from "@/config/brand";
+import { BRAND, LAUNCHPAD, TOKEN, buyUrl, chartUrl } from "@/config/brand";
 import { CaPill } from "@/components/site/CaPill";
 import { MARK_V } from "@/components/site/Mark";
 import { pageMeta } from "@/lib/seo";
@@ -19,9 +19,17 @@ export default function TokenPage() {
         <p className="qs-lead qs-rise">{TOKEN.isLive ? `${BRAND.symbol} is live on Robinhood Chain. Use only the address below.` : `${BRAND.symbol} has not launched. Until this page shows an address, any token using the name is not ours.`}</p>
       </div>
       <CaPill />
-      <a className="qs-btn justify-self-start" href={buyUrl()} target="_blank" rel="noreferrer">
-        {TOKEN.isLive ? `Open on ${LAUNCHPAD.name}` : "At launch"}
-      </a>
+      <div className="flex flex-wrap gap-3">
+        <a className="qs-btn" href={buyUrl()} target="_blank" rel="noreferrer">
+          {TOKEN.isLive ? `Open on ${LAUNCHPAD.name}` : "At launch"}
+        </a>
+        {chartUrl(BRAND.ca) ? (
+          <a className="qs-btn qs-btn-ghost" href={chartUrl(BRAND.ca)!} target="_blank" rel="noreferrer">
+            Chart on DEXTools
+          </a>
+        ) : null}
+      </div>
+      {TOKEN.isLive ? <p className="qs-body">This is the only address. Check it here before you trade; we never DM first.</p> : null}
       <section className="qs-panel grid gap-3 p-6">
         <h2 className="qs-h3">What works without it</h2>
         <p className="qs-body">Everything. Checking any address, the score, the revoke preview and revoking need no token, only gas for the revoke itself. Reports and disputes are bonded in ETH, not in {BRAND.symbol}.</p>
